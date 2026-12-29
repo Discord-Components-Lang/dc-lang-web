@@ -1,9 +1,10 @@
+import { codeBlock } from "./code";
 import schema from "../../dc-lang-rust/crates/core/schema.json";
 import rust from "../examples/welcome.rs";
 import python from "./welcome.py";
 import java from "./Welcome.java";
 
-export function guide(root, t, openCases, open) {
+export function guide(root, t, openCases, open, ask, notice) {
   root.replaceChildren();
   function add(tag, txt, parent = root) {
     const n = document.createElement(tag);
@@ -12,15 +13,32 @@ export function guide(root, t, openCases, open) {
     return n;
   }
   const sidebar = add("aside", "");
-  const article = add("article", "");
+  const book = add("div", ""),
+    chapters = [];
+  const ids = [
+    "start",
+    "language",
+    "components",
+    "diagnostics",
+    "examples",
+    "rust",
+    "python-java",
+  ];
+  const current = location.hash.split("/")[1];
+  let article;
   const para = (s) => add("p", t(s), article);
-  const code = (s) => add("pre", s.trim(), article);
+  const code = (s, lang = "dc", parent = article) =>
+    codeBlock(parent, s, lang, t, ask, notice);
   function topic(s) {
-    const heading = add("h2", t(s), article);
-    const link = add("button", t(s), sidebar);
-    link.onclick = () => heading.scrollIntoView();
+    const id = ids[chapters.length];
+    const link = add("a", t(s), sidebar);
+    link.href = "#docs/" + id;
+    article = add("article", "", book);
+    article.hidden = id !== (ids.includes(current) ? current : "start");
+    if (!article.hidden) link.setAttribute("aria-current", "page");
+    add("h1", t(s), article);
+    chapters.push({ link, article });
   }
-  add("h1", "DC Lang " + schema.version, article);
   topic("First message|Первое сообщение");
   para(
     'Open Welcome and change the default in name: String = "Ada". Remove the default to see $name. Set show to false to hide the Join button.|Откройте Welcome и измените значение в name: String = "Ada". Уберите значение по умолчанию, чтобы увидеть $name. Задайте show равным false, чтобы скрыть кнопку Join.',
@@ -29,13 +47,21 @@ export function guide(root, t, openCases, open) {
     const b = add("button", t("Open |Открыть ") + name + ".dc", article);
     b.onclick = () => open(name);
   };
+  code(openCases[0].source);
   example("Welcome");
   para(
-    "Edits render automatically. Choose a component above the preview. Drag the divider to resize or double-click to reset. Open the clipboard beside the filename. Choose .dc for the source, .json for the payload or .png for the preview, then select Copy or Download. Click the filename to search or create files. Edits are saved in this browser every 10 seconds. Clearing site data removes these files.|Правки применяются автоматически. Выберите компонент над превью. Перетащите границу между панелями или дважды нажмите на неё для сброса. Нажмите значок буфера обмена справа от имени файла. Выберите .dc для исходника, .json для результата или .png для снимка превью. Нажмите «Копировать» или «Скачать». Нажмите на имя файла для поиска или создания файла. Правки сохраняются в браузере каждые 10 секунд. Очистка данных сайта удалит файлы.",
+    "Edits render automatically. Choose a component above the preview. Drag the divider to resize or double-click to reset. Open the clipboard at the bottom of the editor. Choose .dc for the source, .json for the payload or .png for the preview, then select Copy or Download. Click the filename to search or create files. Edits are saved in this browser every 10 seconds. Clearing site data removes these files.|Правки применяются автоматически. Выберите компонент над превью. Перетащите границу между панелями или дважды нажмите на неё для сброса. Нажмите значок буфера обмена внизу редактора. Выберите .dc для исходника, .json для результата или .png для снимка превью. Нажмите «Копировать» или «Скачать». Нажмите на имя файла для поиска или создания файла. Правки сохраняются в браузере каждые 10 секунд. Очистка данных сайта удалит файлы.",
   );
   para(
     "After the initial load you can disconnect. The browser runs Rust via WebAssembly without a token. The preview approximates Discord. Links, media and bot actions stay local.|После загрузки можно отключить сеть. Браузер запускает Rust через WebAssembly без токена. Превью приблизительно передаёт вид в Discord. Ссылки, медиа и действия бота не вызывают сетевых запросов.",
   );
+  para(
+    "Use Ctrl+Space for context-aware suggestions. Hover over a component for an example and its parameters. The smile button copies Unicode or a Discord shortcode. Server emoji require a connected Discord account.|Ctrl+Пробел открывает контекстные подсказки. Наведите курсор на компонент, чтобы увидеть пример и параметры. Смайлик открывает выбор эмодзи для копирования в Unicode или формате Discord. Для эмодзи сервера нужен вход через Discord.",
+  );
+  if (DISCORD_CONFIG)
+    para(
+      "Sign in with Discord, invite the bot, refresh the list and choose a server. Select a channel and confirm to send the rendered message. Sending requires Manage Server. Only the rendered payload is shared with Supabase and Discord.|Войдите через Discord, пригласите бота, обновите список и выберите сервер. Для отправки выберите канал и подтвердите действие. Требуется право управления сервером. В Supabase и Discord передаётся готовое сообщение.",
+    );
   topic("Language|Язык");
   para(
     "Declare at least one message or modal. Use PascalCase for templates and structs, UPPER_CASE for constants and snake_case for parameters and fields. Names are case-sensitive. Put // comments after code. Braces define nesting.|Объявите хотя бы одно message или modal. Имена шаблонов и структур пишите в PascalCase, константы в UPPER_CASE, параметры и поля в snake_case. Регистр важен. Комментарий // ставьте после кода. Вложенность задают фигурные скобки.",
@@ -44,7 +70,7 @@ export function guide(root, t, openCases, open) {
     "Bind a JSON object by name. String, Bool, Int and Float take strings, booleans and numbers. List<T> takes an array and a struct takes an object. Omit optional keys to apply defaults in declaration order. Constants are local to the file.|Передайте JSON-объект с ключами по именам параметров. String принимает строку, Bool логическое значение, Int и Float числа. Для List<T> нужен массив, для struct объект. Пропущенные параметры получают значения по умолчанию в порядке объявления. Константы видны в пределах файла.",
   );
   para(
-    "Interpolate $name or ${player.name} inside strings. Use if and else for branches. In for index, reward in player.rewards the index starts at zero. An else block after the loop handles an empty list. See Rewards below.|Внутри строки подставляйте $name или ${player.name}. Ветви задаются через if и else. В цикле for index, reward in player.rewards индекс начинается с нуля. Блок else после цикла обрабатывает пустой список. См. Rewards ниже.",
+    "Interpolate $name or ${player.name} inside strings. Use if and else for branches. In for index, reward in player.rewards the index starts at zero. An else block after the loop handles an empty list. See Rewards in Shared examples.|Внутри строки подставляйте $name или ${player.name}. Ветви задаются через if и else. В цикле for index, reward in player.rewards индекс начинается с нуля. Блок else после цикла обрабатывает пустой список. См. Rewards в разделе «Общие примеры».",
   );
   topic("Components|Компоненты");
   para(
@@ -87,26 +113,34 @@ export function guide(root, t, openCases, open) {
     add("h3", s.name + ".dc", article);
     code(s.source);
     add("h4", t("Input|Вход"), article);
-    code(s.input);
+    code(s.input, "json");
     const d = add("details", "", article);
     add("summary", t("Expected JSON|Эталонный JSON"), d);
-    add("pre", JSON.stringify(JSON.parse(s.expected), null, 2), d);
+    code(JSON.stringify(JSON.parse(s.expected), null, 2), "json", d);
     example(s.name);
   }
   topic("Rust");
   para(
     "Run from dc-lang-web with dc-lang-rust checked out alongside it. Compile the source once and reuse the program with different arguments.|Запускайте из dc-lang-web с соседним каталогом dc-lang-rust. Скомпилируйте шаблон один раз и вызывайте render с разными параметрами.",
   );
-  code(rust);
-  code("cargo run --example welcome");
+  code(rust, "rust");
+  code("cargo run --example welcome", "bash");
   topic("Python & Java");
   para(
     "The checked-out SDK repositories contain plans only. Build the dc-lang-web command with cargo build. These examples launch that local Rust process, write UTF-8 JSON to stdin and read stdout on success. Errors go to stderr with a nonzero exit code.|В текущих репозиториях SDK есть только планы. Соберите утилиту dc-lang-web командой cargo build. Примеры запускают локальный процесс Rust, записывают JSON в UTF-8 в stdin и читают stdout при успехе. Ошибки идут в stderr с ненулевым кодом выхода.",
   );
   add("h3", "Python 3", article);
-  code(python);
-  code("python3 docs/welcome.py");
+  code(python, "python");
+  code("python3 docs/welcome.py", "bash");
   add("h3", "Java 17+", article);
-  code(java);
-  code("java docs/Welcome.java");
+  code(java, "java");
+  code("java docs/Welcome.java", "bash");
+  for (const [i, chapter] of chapters.entries()) {
+    const bottom = add("footer", "", chapter.article);
+    for (const n of [i - 1, i + 1])
+      if (chapters[n]) {
+        const a = add("a", chapters[n].link.textContent, bottom);
+        a.href = chapters[n].link.href;
+      }
+  }
 }

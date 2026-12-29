@@ -38,6 +38,15 @@ fn placeholder(program: &Program, name: &str, ty: &str, budget: &mut usize, dept
 pub fn render(request: &Value) -> Value {
     let source = request["source"].as_str().unwrap_or_default();
     let doc = lsp::Document::new(source.to_owned(), 1);
+    if let Some(feature) = request["feature"].as_str() {
+        return match feature {
+            "tokens" => lsp::tokens(&doc),
+            "hover" | "completion" => doc
+                .feature(&format!("textDocument/{feature}"), request, "")
+                .unwrap_or(Value::Null),
+            _ => Value::Null,
+        };
+    }
     let mut result = json!({});
     if request.get("input").is_none() {
         result["tokens"] = lsp::tokens(&doc);

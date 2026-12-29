@@ -1,3 +1,4 @@
+import { assistance } from "./assist";
 import schema from "../../dc-lang-rust/crates/core/schema.json";
 import { basicSetup } from "codemirror";
 import { EditorView, keymap } from "@codemirror/view";
@@ -77,7 +78,7 @@ function bracketClass(stack, token, afterList) {
 }
 
 // LSP full semantic tokens use line and UTF-16 column deltas.
-function highlights(doc, { data = [], legend = [] } = {}) {
+export function highlights(doc, { data = [], legend = [] } = {}) {
   const marks = [],
     stack = [];
   let afterList = false;
@@ -90,6 +91,8 @@ function highlights(doc, { data = [], legend = [] } = {}) {
     const to = from + data[i + 2];
     const kind = legend[data[i + 3]];
     let style = kind;
+    if (kind.startsWith("dc"))
+      style = kind.slice(2).toLowerCase().replace("bracket", "bracket-");
     if (kind === "function")
       style = groupFor.get(doc.sliceString(from, to)) ?? kind;
     // LSP may also label the closing ">" before "=" as a property.
@@ -101,9 +104,10 @@ function highlights(doc, { data = [], legend = [] } = {}) {
   }
   return Decoration.set(marks);
 }
-export function editor(id, change, cursor) {
+export function editor(id, change, cursor, ask) {
   const extensions = [
     basicSetup,
+    assistance(ask),
     semantic,
     indentUnit.of("    "),
     EditorView.theme({}, { dark: true }),

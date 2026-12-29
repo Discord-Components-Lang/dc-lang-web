@@ -32,7 +32,10 @@ jobs:
           repository: ${{ github.repository_owner }}/dc-lang-intellij
           ref: 7eea1a6186b09f9b56f9381ffc4b3300d4ebbece
           path: dc-lang-intellij
-          sparse-checkout: src/main/twemoji-17.0.3.zip
+          sparse-checkout: |
+            src/main/twemoji-17.0.3.zip
+            src/main/resources/docs/
+            docs/REFERENCE.md
           sparse-checkout-cone-mode: false
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -47,6 +50,11 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm test
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+          DISCORD_CLIENT_ID: ${{ vars.DISCORD_CLIENT_ID }}
+      - run: npm run test:discord
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dc-lang-web/dist

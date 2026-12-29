@@ -4,7 +4,7 @@ import images from "../../target/twemoji.json";
 
 // Twemoji 17.0.3, Twitter and contributors, CC BY 4.0. Unmodified PNGs.
 const clusters = new Intl.Segmenter("und", { granularity: "grapheme" });
-function emojiSource(segment) {
+export function emojiSource(segment) {
   if (segment.charCodeAt(0) < 128 && segment.length === 1) return;
   const key = segment.includes("\u200d")
     ? segment
@@ -14,7 +14,14 @@ function emojiSource(segment) {
   return png && "data:image/png;base64," + png;
 }
 
-export function drawPreview(root, frame, data, translate, mobile) {
+export function drawPreview(
+  root,
+  frame,
+  data,
+  translate,
+  mobile,
+  custom = new Map(),
+) {
   function el(tag, cls = "", text) {
     const n = document.createElement(tag);
     n.className = cls;
@@ -31,11 +38,30 @@ export function drawPreview(root, frame, data, translate, mobile) {
     if (fn) b.onclick = fn;
     return b;
   }
-  const emoji = (x) => (x ? (x.id ? ":" + x.name + ":" : x.name) + " " : "");
+  const emoji = (x) =>
+    x
+      ? (x.id ? (custom.get(x.id)?.code ?? ":" + x.name + ":") : x.name) + " "
+      : "";
   const color = (v) =>
     "#" + (Number(v) & 0xffffff).toString(16).padStart(6, "0");
 
   function richText(node, s) {
+    if (!custom.size || !s.includes(":")) return unicode(node, s);
+    let at = 0;
+    for (const m of s.matchAll(/<a?:\w+:(\d+)>/g)) {
+      const item = custom.get(m[1]);
+      if (!item) continue;
+      unicode(node, s.slice(at, m.index));
+      const img = document.createElement("img");
+      img.alt = item.code;
+      img.src = item.url;
+      img.className = "unicodeEmoji";
+      node.append(img);
+      at = m.index + m[0].length;
+    }
+    unicode(node, s.slice(at));
+  }
+  function unicode(node, s) {
     let written = 0;
     for (const { segment, index } of clusters.segment(s)) {
       const src = emojiSource(segment);
@@ -150,7 +176,7 @@ export function drawPreview(root, frame, data, translate, mobile) {
   function inline(s) {
     const f = document.createDocumentFragment();
     const pattern =
-      /(\x60[^\x60]+\x60|\*\*[^*]+\*\*|__[^_]+__|~~[^~]+~~|\|\|[^|]+\|\||\*[^*]+\*|_[^_]+_|\[[^\]]+\]\(https?:\/\/[^)]+\)|https?:\/\/\S+|<@>|<[@#][!&]?\d+>|@everyone|@here)/g;
+      /(\x60[^\x60]+\x60|\*\*[^*]+\*\*|__[^_]+__|~~[^~]+~~|\|\|[^|]+\|\||\*[^*]+\*|_[^_]+_|\[[^\]]+\]\(https?:\/\/[^)]+\)|https?:\/\/\S+|<a?:\w+:\d+>|<@>|<[@#][!&]?\d+>|@everyone|@here)/g;
     for (const [i, t] of s.split(pattern).entries()) {
       if (i % 2 === 0) {
         timestampText(f, t);
@@ -168,6 +194,7 @@ export function drawPreview(root, frame, data, translate, mobile) {
         timestampText(n, t.slice(1, -1));
         f.append(n);
       } else if (t.startsWith("\x60")) f.append(el("code", "", t.slice(1, -1)));
+      else if (/^<a?:/.test(t)) richText(f, t);
       else if (t === "<@>")
         f.append(
           el(

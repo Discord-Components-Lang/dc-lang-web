@@ -32,7 +32,13 @@ The palette icon beside the phone switches only the Discord preview between Ligh
 
 The [web palette](playground/syntax.css) maps colors to semantic token names. The WASM build includes the Rust LSP index and semantic tokens. Set `name: String = "Ada"` in the declaration. Required strings without defaults appear as `$name`, numbers as zero and booleans as false. The copied JSON includes those placeholders. The editor version of Rewards uses a list of strings in place of Player. The guide retains the original templates and external arguments for the Rust API. Drag the splitter or use arrow keys. Double-click or press Enter to reset it.
 
-The [preview](playground/discord) adapts dc-lang-intellij’s src/main/resources/preview.html at 7eea1a6. For the build, place dc-lang-intellij alongside the other repositories. Only src/main/twemoji-17.0.3.zip is required. No IDE installation is needed. The site bundles unchanged [Twemoji 17.0.3](https://github.com/jdecked/twemoji/tree/v17.0.3) graphics by Twitter and contributors under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+The [preview](playground/discord) adapts dc-lang-intellij’s src/main/resources/preview.html at 7eea1a6. For the build, place dc-lang-intellij alongside the other repositories. Use src/main/twemoji-17.0.3.zip, docs/REFERENCE.md and src/main/resources/docs/. No IDE installation is needed. The site bundles unchanged [Twemoji 17.0.3](https://github.com/jdecked/twemoji/tree/v17.0.3) graphics by Twitter and contributors under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+## Optional Discord integration
+
+The default build works offline after loading. Set repository variables `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` and `DISCORD_CLIENT_ID` together for Discord login. Configure the sibling dc-lang-bot project first. Its README covers the database, provider and worker setup. The browser receives a publishable key only. Server emoji images come from Discord CDN. Only an explicit send confirmation queues the rendered payload through Supabase. Run `npm run test:discord` after building to exercise the integration with mocked endpoints.
+
+Ctrl+Space suggests valid components and arguments through the Rust language server in WebAssembly. Hover for illustrated help. The smile button copies Unicode or an alias. Export is at the bottom of the editor. Examples are available on the start screen and in the filename menu.
 
 ## Verify
 

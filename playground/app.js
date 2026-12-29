@@ -1,3 +1,4 @@
+import { assistant } from "./assist";
 import { splitter } from "./split";
 import { toCanvas } from "html-to-image";
 import welcome from "./Welcome.dc";
@@ -7,7 +8,6 @@ import { mountActions, mountFiles } from "./ui.jsx";
 import "./style.css";
 import {
   createElement,
-  RotateCcw,
   Monitor,
   Smartphone,
   CircleCheck,
@@ -18,7 +18,6 @@ import { createPreview } from "./preview";
 import { guide } from "../docs/guide";
 import level from "./LevelUp.dc";
 const icons = {
-  RotateCcw,
   Monitor,
   Smartphone,
   CircleCheck,
@@ -44,7 +43,8 @@ const script = URL.createObjectURL(
   new Blob([WORKER], { type: "text/javascript" }),
 );
 const preview = createPreview($("preview"));
-const source = editor("source", schedule, $("cursor"));
+const ask = assistant(script, () => module);
+const source = editor("source", schedule, $("cursor"), ask);
 document
   .querySelectorAll("[data-i]")
   .forEach((n) => n.replaceWith(icon(n.dataset.i)));
@@ -56,9 +56,18 @@ const actions = mountActions(
   $("actions"),
   $("export"),
   $("themes"),
-  samples,
-  load,
+  $("emoji"),
+  notice,
   exportFile,
+  () => {
+    if (!answer?.output) return null;
+    const p = JSON.parse(answer.output);
+    return p.flags === 32768 ? p : null;
+  },
+  (rows) => {
+    preview.catalog(rows);
+    if (answer?.output) preview.render(JSON.parse(answer.output), t);
+  },
 );
 function locale() {
   fileUI(t, active);
@@ -76,15 +85,23 @@ function locale() {
     .querySelectorAll("[data-t]")
     .forEach((n) => (n.textContent = t(n.dataset.t)));
   document.querySelectorAll("[data-tip]").forEach(tip);
-  guide($("docs"), t, SHARED, (name) => {
-    load(name);
-    location.hash = "play";
-  });
   route();
   if (answer) display(answer);
 }
 function route() {
-  const docs = location.hash === "#docs";
+  const docs = location.hash.split("/")[0] === "#docs";
+  if (docs)
+    guide(
+      $("docs"),
+      t,
+      SHARED,
+      (name) => {
+        load(name);
+        location.hash = "play";
+      },
+      ask,
+      notice,
+    );
   $("home").hidden = docs || !!active;
   $("workspace").hidden = docs || !active;
   $("docs").hidden = !docs;
@@ -134,18 +151,18 @@ window.addEventListener("pagehide", save);
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) save();
 });
-function load(name, reset = false) {
+function load(name) {
   requestPersistence();
   save();
-  if (active === name && !reset) return;
+  if (active === name) return;
   refreshFiles(active);
   active = name;
   const sample = samples.find((s) => s.name === name);
-  const draft = !reset && files.get(name);
+  const draft = files.get(name);
   selected = draft?.target ?? sample?.name ?? "Main";
   $("target").replaceChildren(new Option(selected));
   $("target").disabled = true;
-  $("reset").hidden = !sample;
+
   fileUI(t, active);
   route();
   source.text =
@@ -156,7 +173,7 @@ function load(name, reset = false) {
   save();
   render();
 }
-$("reset").onclick = () => load(active, true);
+
 $("target").onchange = () => {
   selected = $("target").value;
   dirty = true;
@@ -337,6 +354,7 @@ fetch("core.wasm")
   .then((buf) => WebAssembly.compile(buf))
   .then((m) => {
     module = m;
-    render();
+    if (!$("docs").hidden) route();
+    if (active) render();
   })
   .catch((e) => display({ error: "WASM: " + e.message }));

@@ -16,7 +16,11 @@ export function createPreview(host) {
       ? "frame mobile"
       : "frame";
   }
+  let custom = new Map();
   return {
+    catalog(rows) {
+      custom = new Map(rows.map((e) => [e.id, e]));
+    },
     render(payload, t) {
       clear();
       dispose = drawPreview(
@@ -25,6 +29,7 @@ export function createPreview(host) {
         payload,
         t,
         frame.classList.contains("mobile"),
+        custom,
       );
     },
     error(message, focus) {

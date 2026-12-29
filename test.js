@@ -89,7 +89,7 @@ try {
     });
   }
   await p.goto(url);
-  await p.getByText("Open LevelUp example").click();
+  await p.locator("#home").getByText("LevelUp.dc").click();
   await check("Nova");
   await p.evaluate(() => document.fonts.ready);
   const size = async (selector) =>
@@ -107,11 +107,25 @@ try {
   assert.equal(await p.evaluate(() => navigator.onLine), false);
   if (process.env.SHOTS)
     await p.screenshot({ path: "/tmp/web.png", fullPage: true });
-  await p.focus("#examples");
-  await p.keyboard.press("ArrowDown");
-  await p.waitForSelector("[role=menuitem]:focus");
+  assert.equal(await p.locator("#reset,#examples").count(), 0);
+  await p.locator("#source .dc-button").first().hover();
+  await p.waitForSelector(".dc-help img");
+  assert.match(await p.textContent(".dc-help"), /custom_id/);
+  if (process.env.SHOTS) await p.screenshot({ path: "/tmp/hover.png" });
+  await p.click("#emoji-trigger");
+  await p.click('.emoji-groups button[aria-label="Nature"]');
+  await p.click('.emoji-panel [aria-label=":dog:"]');
+  assert.equal(await p.evaluate(() => navigator.clipboard.readText()), "🐶");
+  await p.selectOption(".emoji-bottom select", "alias");
+  await p.fill(".emoji-panel input", "grinning");
+  await p.click('.emoji-panel [aria-label=":grinning:"]');
+  assert.equal(
+    await p.evaluate(() => navigator.clipboard.readText()),
+    ":grinning:",
+  );
+  await p.fill(".emoji-panel input", "");
+  if (process.env.SHOTS) await p.screenshot({ path: "/tmp/emoji.png" });
   await p.keyboard.press("Escape");
-  await p.waitForSelector("#examples:focus");
   const selectFormat = async (ext) => {
     await p.click("#export-trigger");
     await p.getByRole("radio", { name: "." + ext, exact: true }).check();
@@ -144,7 +158,7 @@ try {
   }
   assert.equal(await p.locator("#local,#input,#output,.tools").count(), 0);
   assert((await p.locator(".dc-parameter").count()) >= 4);
-  assert.equal(await p.locator("#cursor + #reset").count(), 1);
+  assert.equal(await p.locator("#cursor + #export").count(), 1);
   await p.click("#export-trigger");
   await p.locator(".export-popover").waitFor();
   if (process.env.SHOTS) await p.screenshot({ path: "/tmp/export.png" });
@@ -253,6 +267,42 @@ try {
   ]);
   await edit("source", 'message Hello(name: String) { text("Hi $name") }');
   await check("Hi $name");
+  await edit("source", 'message Demo() { action_row { primary("hi", ');
+  await p.keyboard.press("Control+Space");
+  await p
+    .locator(".cm-completionLabel")
+    .filter({ hasText: "custom_id" })
+    .first()
+    .waitFor();
+  assert.equal(
+    await p
+      .locator(".cm-completionLabel")
+      .filter({ hasText: /^title$/ })
+      .count(),
+    0,
+  );
+  if (process.env.SHOTS) await p.screenshot({ path: "/tmp/complete.png" });
+  await p
+    .locator(".cm-completionLabel")
+    .filter({ hasText: "custom_id" })
+    .first()
+    .click();
+  assert.match(await p.textContent("#source .cm-content"), /custom_id=/);
+  await edit("source", "message Demo() { action_row { ");
+  await p.keyboard.type("pri", { delay: 35 });
+  await p
+    .locator(".cm-completionLabel")
+    .filter({ hasText: "primary" })
+    .first()
+    .waitFor();
+  assert.equal(
+    await p
+      .locator(".cm-completionLabel")
+      .filter({ hasText: "paragraph" })
+      .count(),
+    0,
+  );
+  await p.keyboard.press("Escape");
   await edit(
     "source",
     'message Hello(name: String = "Alice") { text("Hi $name") }',
@@ -263,8 +313,11 @@ try {
   assert.equal((await size(".avatar")).width, 36);
   await p.click("#desktop");
   for (const name of ["Welcome", "Feedback", "Rewards"]) {
-    await p.click("#examples");
-    await p.getByRole("menuitem", { name: name + ".dc", exact: true }).click();
+    await p.click("#file");
+    await p
+      .locator(".file-popover")
+      .getByText(name + ".dc", { exact: true })
+      .click();
     await check(
       { Feedback: "Your feedback", Welcome: "Hello, Ada!", Rewards: "Premium" }[
         name
@@ -310,11 +363,20 @@ try {
   await check("first");
   await p.selectOption("#target", "Two");
   await check("second");
-  await p.click("#reset");
-  await check("Premium");
+  await edit("source", read("examples/templates/Feedback.dc"));
+  await check("Your feedback");
   await p.click("#lang");
   await p.click("#guide");
-  await p.getByText("Первое сообщение", { exact: true }).last().waitFor();
+  await p.locator("article:visible h1").getByText("Первое сообщение").waitFor();
+  await p.waitForSelector("article:visible .dc-keyword");
+  await p.click("article:visible .code-block button");
+  assert.match(
+    await p.evaluate(() => navigator.clipboard.readText()),
+    /message Welcome/,
+  );
+  await p.click('aside a[href="#docs/examples"]');
+  await p.waitForSelector('aside a[aria-current=page][href="#docs/examples"]');
+  assert.equal(await p.locator("article:visible").count(), 1);
   assert.equal(await p.locator("article details pre").count(), 3);
   await p.getByText("Открыть Feedback.dc").click();
   await check("Отправить");
@@ -338,7 +400,7 @@ try {
   );
   await check("https://example.invalid/private");
   assert.equal(await p.locator("#preview .markup img").count(), 0);
-  await p.click("#reset");
+  await edit("source", read("examples/templates/Feedback.dc"));
   await check("Отправить");
   for (const width of [375, 320, 768, 1024]) {
     await p.setViewportSize({ width, height: 844 });
@@ -363,11 +425,18 @@ try {
   for (const width of [375, 1440]) {
     await p.setViewportSize({ width, height: 800 });
     await p.click("#guide");
+    await p.waitForSelector("#docs article:visible .dc-keyword");
+    assert(
+      await p.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+      "guide overflow " + width,
+    );
     if (process.env.SHOTS)
       await p.screenshot({ path: "/tmp/docs" + width + ".png" });
     await p.click("#play");
-    await p.click("#examples");
-    const menu = await p.getByRole("menu").boundingBox();
+    await p.click("#file");
+    const menu = await p.locator(".file-popover").boundingBox();
     assert(menu.x >= 0 && menu.x + menu.width <= width);
     if (process.env.SHOTS)
       await p.screenshot({ path: "/tmp/menu" + width + ".png" });
@@ -376,7 +445,7 @@ try {
     await p.waitForSelector("#check.bad");
     if (process.env.SHOTS)
       await p.screenshot({ path: "/tmp/empty" + width + ".png" });
-    await p.click("#reset");
+    await edit("source", read("examples/templates/Feedback.dc"));
     await check("Отправить");
   }
   await p.setViewportSize({ width: 375, height: 844 });

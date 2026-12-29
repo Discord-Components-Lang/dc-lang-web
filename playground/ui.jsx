@@ -1,5 +1,8 @@
+import { Account } from "./account";
 // Adapted from shadcn/ui (new-york-v4, MIT). Only the variants used here
 // are included. Project CSS replaces Tailwind utilities.
+import { Icon } from "./icon";
+import { EmojiPicker } from "./emoji";
 import { files, refreshFiles } from "./files";
 import * as React from "react";
 import {
@@ -44,35 +47,6 @@ function DropdownMenuContent({ sideOffset = 4, ...props }) {
   );
 }
 
-function DropdownMenuItem(props) {
-  return (
-    <DropdownMenuPrimitive.Item data-slot="dropdown-menu-item" {...props} />
-  );
-}
-
-function Menu({ id, variant, label, children }) {
-  return (
-    <DropdownMenuPrimitive.Root modal={false}>
-      <DropdownMenuPrimitive.Trigger asChild>
-        <Button id={id} variant={variant}>
-          {label}
-          <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
-            <path
-              d="m4 6 4 4 4-4"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.5"
-            />
-          </svg>
-        </Button>
-      </DropdownMenuPrimitive.Trigger>
-      <DropdownMenuContent align="end" collisionPadding={8}>
-        {children}
-      </DropdownMenuContent>
-    </DropdownMenuPrimitive.Root>
-  );
-}
-
 function ExportPopover({ t, valid, exportFile }) {
   const [open, setOpen] = React.useState(false);
   const [format, setFormat] = React.useState("dc");
@@ -104,7 +78,7 @@ function ExportPopover({ t, valid, exportFile }) {
         <Popover.Content
           className="export-popover"
           aria-label={label}
-          side="bottom"
+          side="top"
           align="end"
           sideOffset={8}
           collisionPadding={12}
@@ -152,26 +126,6 @@ const themes = [
   ["darker", "Dark|Тёмная"],
   ["midnight", "Onyx|Оникс"],
 ];
-
-function Icon({ paths }) {
-  return (
-    <svg
-      width="17"
-      height="17"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      {paths.map(([tag, attrs], i) =>
-        React.createElement(tag, { ...attrs, key: i }),
-      )}
-    </svg>
-  );
-}
 
 function ThemeMenu({ t, panel }) {
   const [selected, setSelected] = React.useState(panel.dataset.discordTheme);
@@ -227,21 +181,39 @@ export function mountActions(
   node,
   exportNode,
   themeNode,
-  samples,
-  load,
+  emojiNode,
+  notice,
   exportFile,
+  getMessage,
+  updateCatalog,
 ) {
   const root = createRoot(node);
-  return (t, valid) =>
-    root.render(
+  function Actions({ t, valid }) {
+    const [custom, setCustom] = React.useState([]);
+    function onEmoji(rows) {
+      setCustom(rows);
+      updateCatalog(rows);
+    }
+    return (
       <>
-        <Menu id="examples" variant="outline" label={t("Examples|Примеры")}>
-          {samples.map(({ name }) => (
-            <DropdownMenuItem key={name} onSelect={() => load(name)}>
-              {name}.dc
-            </DropdownMenuItem>
-          ))}
-        </Menu>
+        {DISCORD_CONFIG && (
+          <Account
+            t={t}
+            valid={valid}
+            notice={notice}
+            getMessage={getMessage}
+            onEmoji={onEmoji}
+          />
+        )}
+        {createPortal(
+          <EmojiPicker
+            key={custom[0]?.id || "local"}
+            custom={custom}
+            t={t}
+            notice={notice}
+          />,
+          emojiNode,
+        )}
         {createPortal(
           <ThemeMenu panel={themeNode.closest("#discord")} t={t} />,
           themeNode,
@@ -250,10 +222,11 @@ export function mountActions(
           <ExportPopover t={t} valid={valid} exportFile={exportFile} />,
           exportNode,
         )}
-      </>,
+      </>
     );
+  }
+  return (t, valid) => root.render(<Actions t={t} valid={valid} />);
 }
-
 function FileList({ t, active, samples, openFile, home = false }) {
   const [query, search] = React.useState("");
   const [creating, create] = React.useState(false);
@@ -318,14 +291,20 @@ function FileList({ t, active, samples, openFile, home = false }) {
         value={query}
         onChange={(e) => search(e.target.value)}
         onKeyDown={(e) => {
-          if (e.key === "Enter" && matches.length) openFile(matches[0]);
+          if (e.key === "Enter" && (matches[0] || others[0]))
+            openFile(matches[0] || others[0].name);
         }}
       />
     </label>
   );
+  const others = samples.filter(
+    ({ name }) =>
+      !files.has(name) &&
+      (name + ".dc").toLowerCase().includes(query.trim().toLowerCase()),
+  );
   const list = (
     <div className="recent-files">
-      <h2>{t("Recent files|Недавние файлы")}</h2>
+      {!!recent.length && <h2>{t("Recent files|Недавние файлы")}</h2>}
       {home && recent.length > 6 && filter}
       {matches.slice(0, home || query ? undefined : 6).map((name) => (
         <button
@@ -338,7 +317,18 @@ function FileList({ t, active, samples, openFile, home = false }) {
           {active === name && <Icon paths={Check} />}
         </button>
       ))}
-      {!matches.length && (
+      {others.length > 0 && (
+        <>
+          <h2>{t("Examples|Примеры")}</h2>
+          {others.map(({ name }) => (
+            <button key={name} onClick={() => openFile(name)}>
+              <Icon paths={FileCode2} />
+              {name}.dc
+            </button>
+          ))}
+        </>
+      )}
+      {!matches.length && !others.length && (
         <p>
           {query
             ? t("No files found|Ничего не найдено")
@@ -363,9 +353,9 @@ function FileList({ t, active, samples, openFile, home = false }) {
         <h1>{t("Start|Начало работы")}</h1>
         {add}
         {!creating && (
-          <button onClick={() => openFile("LevelUp")}>
+          <button onClick={() => (location.hash = "docs")}>
             <Icon paths={FileCode2} />
-            {t("Open LevelUp example|Открыть пример LevelUp")}
+            {t("Read the guide|Открыть справочник")}
           </button>
         )}
       </div>

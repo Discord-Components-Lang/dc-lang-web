@@ -1,0 +1,176 @@
+import * as React from "react";
+import * as Popover from "@radix-ui/react-popover";
+import {
+  Smile,
+  PawPrint,
+  Apple,
+  Bike,
+  Car,
+  Lightbulb,
+  Heart,
+  Flag,
+  Search,
+  Server,
+} from "lucide";
+import { emojiSource } from "./discord/render";
+import { Icon } from "./icon";
+
+// Discord's TSV is ordered by category. Match section boundaries by alias, not line number.
+const categories = [
+  ["grinning", Smile, "People|Люди"],
+  ["dog", PawPrint, "Nature|Природа"],
+  ["green_apple", Apple, "Food|Еда"],
+  ["soccer", Bike, "Activity|Занятия"],
+  ["red_car", Car, "Travel|Путешествия"],
+  ["watch", Lightbulb, "Objects|Предметы"],
+  ["pink_heart", Heart, "Symbols|Символы"],
+  ["checkered_flag", Flag, "Flags|Флаги"],
+  ["handshake_tone1", Smile, "Skin tones|Оттенки кожи"],
+];
+let current = 0;
+const emojis = EMOJI_LIST.split("\n").map((line) => {
+  const [char, name, ...aliases] = line.split("\t");
+  const i = categories.findIndex((c) => c[0] === name);
+  if (i >= 0) current = i;
+  return {
+    char,
+    name,
+    group: current,
+    search: [char, name, ...aliases].join(" "),
+  };
+});
+function Art({ item }) {
+  const url = item.url || emojiSource(item.char);
+  return url ? <img alt="" src={url} loading="lazy" /> : item.char;
+}
+export function EmojiPicker({ t, notice, custom = [] }) {
+  const [group, select] = React.useState(0);
+  const [query, filter] = React.useState("");
+  const [alias, format] = React.useState(false);
+  const [hover, inspect] = React.useState(null);
+  const groups = custom.length
+    ? [...categories, ["guild", Server, "Server|Сервер"]]
+    : categories;
+  const active = groups[group] ? group : 0;
+  const term = query
+    .trim()
+    .toLowerCase()
+    .replaceAll(":", "")
+    .replaceAll(" ", "_");
+  const rows = [
+    ...custom.map((item) => ({
+      ...item,
+      group: categories.length,
+      search: item.name.toLowerCase(),
+    })),
+    ...emojis,
+  ].filter((item) =>
+    term ? item.search.includes(term) : item.group === active,
+  );
+  const selected = hover || rows[0];
+  async function copy(item) {
+    try {
+      await navigator.clipboard.writeText(
+        item.code || (alias ? ":" + item.name + ":" : item.char),
+      );
+      notice("Emoji copied|Эмодзи скопирован");
+    } catch {
+      notice("Clipboard unavailable|Буфер обмена недоступен");
+    }
+  }
+  return (
+    <Popover.Root
+      onOpenChange={() => {
+        filter("");
+        inspect(null);
+      }}
+    >
+      <Popover.Trigger
+        id="emoji-trigger"
+        title={t("Emoji|Эмодзи")}
+        aria-label={t("Emoji|Эмодзи")}
+      >
+        <Icon paths={Smile} />
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Content
+          className="emoji-panel"
+          align="end"
+          sideOffset={6}
+          collisionPadding={8}
+          aria-label={t("Emoji|Эмодзи")}
+        >
+          <label className="file-search">
+            <Icon paths={Search} />
+            <input
+              aria-label={t("Find emoji|Поиск эмодзи")}
+              placeholder={t("Find emoji|Поиск эмодзи")}
+              type="search"
+              value={query}
+              onChange={(e) => {
+                filter(e.target.value);
+                inspect(null);
+              }}
+            />
+          </label>
+          <div className="emoji-body">
+            <div className="emoji-groups">
+              {groups.map(([id, path, label], i) => (
+                <button
+                  key={id}
+                  title={t(label)}
+                  aria-label={t(label)}
+                  aria-pressed={!term && i === active}
+                  onClick={() => {
+                    select(i);
+                    filter("");
+                    inspect(null);
+                  }}
+                >
+                  <Icon paths={path} />
+                </button>
+              ))}
+            </div>
+            <div className="emoji-grid" key={term + active}>
+              <strong>
+                {term ? t("Results|Результаты") : t(groups[active][2])}
+              </strong>
+              {rows.length === 0 && <p>{t("No matches|Ничего не найдено")}</p>}
+              {rows.map((item) => (
+                <button
+                  key={item.code || item.char}
+                  aria-label={":" + item.name + ":"}
+                  onFocus={() => inspect(item)}
+                  onMouseEnter={() => inspect(item)}
+                  onClick={() => copy(item)}
+                >
+                  <Art item={item} />
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="emoji-bottom">
+            {selected && (
+              <>
+                <Art item={selected} />
+                <span>:{selected.name}:</span>
+              </>
+            )}
+            {selected?.code ? (
+              <small>Discord</small>
+            ) : (
+              <select
+                value={alias ? "alias" : "unicode"}
+                onChange={(e) => format(e.target.value === "alias")}
+                aria-label={t("Copy as|Копировать как")}
+              >
+                <option value="unicode">Unicode</option>
+                <option value="alias">:emoji:</option>
+              </select>
+            )}
+          </div>
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
+  );
+}
