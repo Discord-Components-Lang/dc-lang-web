@@ -90,9 +90,9 @@ try {
       if (op === "catalog" && ++reads <= 3) return route.abort();
       return reply(
         {
-          guilds: { guilds: [{ name: "Community", id: "10" }] },
+          guilds: { guilds: [{ name: "Community", id: "111111111111111111" }] },
           catalog: {
-            channels: [{ name: "news", id: "20" }],
+            channels: [{ name: "news", id: "222222222222222222" }],
             emojis: [{ name: "party_test_icon", id: "123456789012345678" }],
           },
           send: { message: "123456789012345679" },
@@ -129,29 +129,35 @@ try {
   await p.locator(".refresh-servers:enabled").waitFor();
   assert.equal(guildReads, 4);
   assert.equal(calls.length, 1);
-  await p.selectOption(".account select[aria-label=Server]", "10");
+  await p.selectOption(
+    ".account select[aria-label=Server]",
+    "111111111111111111",
+  );
   await p.getByText("Sign in again with Discord.").waitFor();
   await p.getByText("Reload channels and emoji").click();
   await p
     .getByText("Could not read the bot response (connection interrupted)")
     .waitFor();
   await p.getByText("Reload channels and emoji").click();
-  await p.selectOption(".account select[aria-label=Channel]", "20");
+  await p.selectOption(
+    ".account select[aria-label=Channel]",
+    "222222222222222222",
+  );
   assert.equal(reads, 4);
   assert.equal(catalogAttempts, 3);
   assert.equal(calls.length, 2);
-  p.once("dialog", (d) => d.dismiss());
-  await p.click(".confirm-delivery");
+  assert.equal(await p.locator(".delivery-panel .confirm-delivery").count(), 0);
+  await p.click(".bind");
+  assert.equal(await p.textContent("#discord .destination"), "#news");
   assert.equal(calls.length, 2);
-  p.once("dialog", (d) => d.accept());
-  await p.click(".confirm-delivery");
+  await p.click("#discord .deliver");
   await p.getByText("Message sent", { exact: true }).waitFor();
   assert.equal(calls.length, 3);
   assert.equal(calls[2].body.payload.flags, 32768);
   assert(!JSON.stringify(calls).includes("message LevelUp"));
   await p.waitForSelector(".deliver:enabled");
   assert.equal(await p.textContent(".deliver"), "Edit");
-  assert.equal(await p.textContent(".destination"), "123456789012345679");
+  assert.equal(await p.textContent(".destination"), "#news");
   await p.click(".alternate");
   assert.equal(await p.locator(".alternatives button").count(), 1);
   assert.equal(await p.textContent(".alternatives button"), "Send");
@@ -173,36 +179,80 @@ try {
   );
   if (process.env.SHOTS)
     await p.screenshot({ path: "/tmp/discord-mobile.png" });
-  p.once("dialog", (d) => d.accept());
   await p.click(".deliver");
   await p.getByText("Message updated", { exact: true }).waitFor();
   assert.equal(calls.at(-1).body.edit.id, "123456789012345679");
   assert.equal(calls.at(-1).body.edit.payload.flags, 32768);
-  assert.equal(calls.at(-1).body.channel, "20");
-  assert.equal(calls.at(-1).body.guild, "10");
+  assert.equal(calls.at(-1).body.channel, "222222222222222222");
+  assert.equal(calls.at(-1).body.guild, "111111111111111111");
   assert.equal(calls.at(-1).body.payload, undefined);
   await p.setViewportSize({ width: 1280, height: 840 });
+  const code = p.locator("#source .cm-content");
+  await code.click();
+  await p.keyboard.press("Control+a");
+  await p.keyboard.insertText(
+    'message LevelUp() { text("before  after :grinning:") }\nmessage Second() { text("other") }\nmodal Form(title="Feedback",custom_id="form") { label("Your feedback") { paragraph("comment") } }',
+  );
+  await p.waitForSelector("#source .cm-inline-emoji");
+  await p.keyboard.press("Control+Home");
+  for (let n = 0; n < 'message LevelUp() { text("before '.length; n++)
+    await p.keyboard.press("ArrowRight");
   await p.click("#emoji-trigger");
-  await p.click('.emoji-groups button[aria-label="Server"]');
+  assert.equal(
+    await p.locator(".emoji-groups button").first().getAttribute("aria-label"),
+    "Server",
+  );
+  assert.equal(
+    await p
+      .locator(".emoji-groups button")
+      .first()
+      .getAttribute("aria-pressed"),
+    "true",
+  );
   await p.click('.emoji-grid button[aria-label=":party_test_icon:"]');
   assert.equal(
     await p.evaluate(() => navigator.clipboard.readText()),
     "<:party_test_icon:123456789012345678>",
   );
   await p.keyboard.press("Escape");
-  await p.click("#source .cm-content");
-  await p.keyboard.press("Control+a");
-  await p.keyboard.insertText(
-    'message Test() { text("<:party_test_icon:123456789012345678>") }',
-  );
   await p.waitForSelector("#preview img.unicodeEmoji");
+  assert.equal(await p.locator("#source .cm-inline-emoji").count(), 2);
+  await p.keyboard.insertText("!");
+  await p.keyboard.press("Control+a");
+  await p.keyboard.press("Control+c");
+  assert.match(
+    await p.evaluate(() => navigator.clipboard.readText()),
+    /before <:party_test_icon:123456789012345678>! after :grinning:/,
+  );
+  await p.selectOption("#target", "Form");
+  await p.getByText("Cannot send a modal").waitFor();
+  assert.ok(await p.locator("#delivery button").isDisabled());
+  await p.selectOption("#target", "Second");
+  await p.waitForSelector(".deliver:enabled");
+  assert.equal(await p.textContent(".destination"), "#choose-chat");
+  assert.equal(await p.textContent(".deliver"), "Send");
+  await p.click(".destination");
+  await p.waitForSelector(".delivery-panel input:enabled");
+  await p.fill(
+    ".delivery-panel input",
+    "https://discord.com/channels/111111111111111111/222222222222222222/123456789012345679",
+  );
+  await p.click(".bind");
+  await p.click(".deliver");
+  await p.getByText("Message updated", { exact: true }).waitFor();
+  assert.match(JSON.stringify(calls.at(-1).body.edit.payload), /other/);
+  assert.doesNotMatch(JSON.stringify(calls.at(-1).body.edit.payload), /before/);
+  await p.selectOption("#target", "LevelUp");
+  await p.waitForSelector(".deliver:enabled");
+  assert.equal(await p.textContent(".destination"), "#news");
+  assert.equal(await p.textContent(".deliver"), "Edit");
   await p.click(".account-trigger");
   await p.getByText("Sign out", { exact: true }).click();
   await p.getByText("Sign in to send").waitFor();
   assert.deepEqual(errors, []);
   assert.deepEqual(unexpected, []);
   console.log(
-    "Mock PKCE, guild, custom emoji, preview, confirm/cancel, send and logout OK",
+    "Mock PKCE, guild, custom emoji, preview, direct send, edit, component isolation, caret and logout OK",
   );
 } finally {
   await browser.close();

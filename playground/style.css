@@ -994,21 +994,17 @@ article summary {
 #brand:hover {
   background: none;
 }
-#editor {
-  position: relative;
-}
-#editor:has(#delivery:not(:empty)) #source {
-  margin-bottom: 60px;
+#discord {
+  background: var(--chat);
 }
 #source .cm-scroller {
   margin-right: 12px;
 }
 
 #delivery {
-  position: absolute;
-  bottom: 52px;
-  right: 32px;
-  max-width: calc(100% - 44px);
+  justify-content: flex-end;
+  padding: 12px 20px;
+  flex: none;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -1106,15 +1102,67 @@ article summary {
   color: #ff979a;
 }
 @media (max-width: 575px) {
-  #editor:has(#delivery:not(:empty)) #source {
-    margin-bottom: 52px;
-  }
   #delivery {
-    bottom: 46px;
-    right: 24px;
-    max-width: calc(100% - 32px);
+    padding: 8px 12px;
   }
   .destination {
     height: 32px;
   }
+}
+
+#delivery:empty {
+  display: none;
+}
+#delivery .modal-disabled {
+  background: #454750;
+  color: #d9dae1;
+  opacity: 1;
+  white-space: normal;
+  height: auto;
+  min-height: 36px;
+  padding: 8px 12px;
+}
+#delivery .destination {
+  gap: 0;
+  white-space: nowrap;
+  min-width: 0;
+  font:
+    500 14px Inter,
+    sans-serif;
+}
+#delivery .destination span {
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+#discord {
+  container-type: inline-size;
+}
+@container (max-width:350px) {
+  #delivery {
+    padding: 8px;
+    gap: 6px;
+    font-size: 12px;
+  }
+  #delivery button.ui-button {
+    font-size: 12px;
+    padding-inline: 8px;
+  }
+  #delivery .destination {
+    font-size: 12px;
+  }
+}
+@container (max-width:240px) {
+  #delivery {
+    flex-wrap: wrap;
+  }
+}
+.delivery-panel small {
+  color: var(--muted);
+  line-height: 1.45;
+}
+.cm-inline-emoji {
+  height: 1.24em;
+  width: 1.24em;
+  vertical-align: -0.24em;
+  object-fit: contain;
 }

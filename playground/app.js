@@ -65,6 +65,7 @@ const actions = mountActions(
   $("export"),
   $("themes"),
   $("emoji"),
+  source,
   () => JSON.stringify([active, selected]),
   () => {
     ru = !ru;
@@ -74,12 +75,18 @@ const actions = mountActions(
 
   notice,
   exportFile,
-  () => {
+  (key) => {
+    if (
+      key &&
+      (key !== JSON.stringify([active, selected]) || answer?.name !== selected)
+    )
+      return null;
     if (!answer?.output) return null;
     const p = JSON.parse(answer.output);
     return p.flags === 32768 ? p : null;
   },
   (rows) => {
+    source.catalog(rows);
     preview.catalog(rows);
     if (answer?.output) preview.render(JSON.parse(answer.output), t);
   },

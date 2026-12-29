@@ -105,7 +105,7 @@ function describeError(e, operation) {
   );
 }
 import { createPortal } from "react-dom";
-import { Settings, ChevronDown, Hash } from "lucide";
+import { Settings, ChevronDown } from "lucide";
 import { Icon } from "./icon";
 import { recall, remember } from "./files";
 const snowflake = /^[1-9]\d{16,19}$/;
@@ -222,9 +222,13 @@ export function Account({ toggleLanguage, ...props }) {
           </Popover.Content>
         </Popover.Portal>
       </Popover.Root>
-      {config &&
+      {(config || (props.valid && !props.getMessage())) &&
         createPortal(
-          session ? (
+          props.valid && !props.getMessage() ? (
+            <button className="ui-button modal-disabled" disabled>
+              {t("Cannot send a modal|Нельзя отправить модальное окно")}
+            </button>
+          ) : session ? (
             <Delivery
               {...props}
               key={session.id + documentKey}
@@ -251,11 +255,11 @@ function Delivery({
 }) {
   const prefix = "discord:" + owner + ":";
   const key = prefix + documentKey;
-  const [saved, store] = React.useState(
-    () => recall(key) || recall(prefix + "destination") || {},
-  );
+  const [saved, store] = React.useState(() => recall(key) || {});
   const [message, setMessage] = React.useState(saved.message || "");
-  const [editing, mode] = React.useState(!!saved.message);
+  const editing = !!saved.message;
+  const [invalid, invalidInput] = React.useState(false);
+  const component = JSON.parse(documentKey)[1];
   const [open, show] = React.useState(false);
   const [menu, expand] = React.useState(false);
   const [guilds, list] = React.useState(null);
@@ -340,8 +344,7 @@ function Delivery({
 
   const label = (edit) =>
     edit ? t("Edit|Редактировать") : t("Send|Отправить");
-  function configure(edit) {
-    mode(edit);
+  function configure() {
     show(true);
     expand(false);
     if (!guilds && !busy) loadGuilds();
@@ -349,41 +352,47 @@ function Delivery({
   React.useEffect(() => {
     if (open && !busy && !error && !guilds) loadGuilds();
   }, [open, busy, error, guilds]);
-  function deliver(edit, fromPanel = false) {
-    const payload = getMessage();
-    const server = guilds?.find((g) => g.id === guild);
+  function bind(place) {
+    if (place.message) remember(prefix + "message:" + place.message, place);
+    remember(key, place);
+    store(place);
+    setMessage(place.message || "");
+    show(false);
+    invalidInput(false);
+  }
+  function changeMessage(raw) {
+    const value = raw.trim();
+    const link =
+      /^https:\/\/(?:(?:canary|ptb)\.)?discord(?:app)?\.com\/channels\/([1-9]\d{16,19})\/([1-9]\d{16,19})\/([1-9]\d{16,19})\/?(?:[?#].*)?$/.exec(
+        value,
+      );
+    const id = link?.[3] || value;
+    setMessage(id);
+    invalidInput(!!id && !snowflake.test(id));
+    const known = link
+      ? { guild: link[1], channel: link[2] }
+      : snowflake.test(id) && recall(prefix + "message:" + id);
+    if (!known) return;
+    if (known.guild !== guild || !channels.length)
+      select(known.guild, known.channel);
+    else
+      destination(
+        channels.some((c) => c.id === known.channel) ? known.channel : "",
+      );
+  }
+  function apply() {
     const target = channels.find((c) => c.id === channel);
-    const id = message.trim();
-    if (
-      !payload ||
-      !target ||
-      !guild ||
-      (edit && !snowflake.test(id)) ||
-      (!fromPanel &&
-        (guild !== saved.guild ||
-          channel !== saved.channel ||
-          (edit && id !== saved.message)))
-    )
-      return configure(edit);
-    const place = {
-      guild,
-      channel,
-      server: server?.name || saved.server || guild,
-      name: target.name,
-    };
-    if (
-      !window.confirm(
-        label(edit) +
-          " → " +
-          place.server +
-          " / #" +
-          place.name +
-          (edit ? " · " + id : "") +
-          "?",
-      )
-    )
-      return;
+    const server = guilds?.find((g) => g.id === guild);
+    if (!target || !server || invalid || busy) return;
+    bind({ guild, channel, server: server.name, name: target.name, message });
+  }
+  function deliver(edit) {
+    const payload = getMessage(documentKey);
+    if (!payload || busy) return;
+    const { guild, channel, message: id } = saved;
+    if (!guild || !channel || (edit && !snowflake.test(id))) return configure();
     expand(false);
+    show(false);
     run(async (current) => {
       const result = await request("send", {
         guild,
@@ -392,13 +401,13 @@ function Delivery({
       });
       if (!snowflake.test(result.message) || (edit && result.message !== id))
         throw Error("format");
-      const next = { ...place, message: result.message };
-      remember(prefix + "destination", place);
+      const next = { ...saved, message: result.message };
+      remember(prefix + "message:" + result.message, next);
       remember(key, next);
       if (!current()) return;
       store(next);
       setMessage(result.message);
-      mode(true);
+
       show(false);
       notice(
         edit
@@ -410,19 +419,33 @@ function Delivery({
   const enabled = valid && !!getMessage();
   const locked = !!busy;
   const destinationTitle = t("Server and channel|Сервер и канал");
+  const chat = saved.name || t("choose-chat|выбрать-чат");
+  function closePanel() {
+    show(false);
+    warn("");
+    invalidInput(false);
+    setMessage(saved.message || "");
+    if (guild !== saved.guild && (guild || saved.guild))
+      select(saved.guild || "", saved.channel);
+    else destination(saved.channel || "");
+  }
   return (
     <>
       <Popover.Root
         open={open}
-        onOpenChange={(v) => (v ? configure(editing) : show(false))}
+        onOpenChange={(v) => (v ? configure() : closePanel())}
       >
         <Popover.Trigger
           className="destination"
-          title={saved.message || destinationTitle}
-          aria-label={destinationTitle}
+          disabled={busy === "send"}
+          title={
+            saved.name
+              ? [saved.server, "#" + saved.name, component].join(" / ")
+              : destinationTitle
+          }
+          aria-label={destinationTitle + " #" + chat}
         >
-          <Icon paths={Hash} />
-          {saved.message && <span>{saved.message}</span>}
+          <span>#{chat}</span>
         </Popover.Trigger>
         <Popover.Portal>
           <Popover.Content
@@ -446,6 +469,7 @@ function Delivery({
                 value={guild}
                 onChange={(e) => {
                   setMessage("");
+                  invalidInput(false);
                   select(e.target.value);
                 }}
               >
@@ -473,6 +497,7 @@ function Delivery({
                 value={channel}
                 aria-label={t("Channel|Канал")}
                 onChange={(e) => {
+                  invalidInput(false);
                   destination(e.target.value);
                   setMessage(
                     e.target.value === saved.channel ? saved.message || "" : "",
@@ -487,17 +512,30 @@ function Delivery({
                 ))}
               </select>
             )}
-            {editing && (
-              <label>
-                {t("Message ID|ID сообщения")}
-                <input
-                  disabled={locked}
-                  inputMode="numeric"
-                  maxLength={20}
-                  value={message}
-                  onChange={(e) => setMessage(e.target.value)}
-                />
-              </label>
+            <label>
+              {t("Message link or ID|Ссылка или ID сообщения")}
+              <input
+                disabled={locked}
+                placeholder={t(
+                  "Leave blank for a new message|Оставьте пустым для нового сообщения",
+                )}
+                value={message}
+                onChange={(e) => changeMessage(e.target.value)}
+                aria-invalid={invalid}
+              />
+            </label>
+            {invalid ? (
+              <small role="alert">
+                {t(
+                  "Paste a Discord message link or numeric ID.|Вставьте ссылку на сообщение Discord или числовой ID.",
+                )}
+              </small>
+            ) : (
+              <small>
+                {t(
+                  "A link selects the server and channel. For an ID, choose the channel first.|Ссылка подставит сервер и канал. Для ID выберите канал.",
+                )}
+              </small>
             )}
             {busy === "guilds" && (
               <p role="status">{t("Loading servers…|Загружаем серверы…")}</p>
@@ -519,16 +557,16 @@ function Delivery({
             )}
             {error && <p role="alert">{t(error)}</p>}
             <button
-              className="ui-button primary confirm-delivery"
+              className="ui-button primary bind"
               disabled={
-                !enabled ||
                 locked ||
-                !channel ||
-                (editing && !snowflake.test(message.trim()))
+                invalid ||
+                !guilds?.some((g) => g.id === guild) ||
+                !channels.some((c) => c.id === channel)
               }
-              onClick={() => deliver(editing, true)}
+              onClick={apply}
             >
-              {label(editing)}
+              {t("Done|Готово")}
             </button>
           </Popover.Content>
         </Popover.Portal>
@@ -546,7 +584,7 @@ function Delivery({
           <Popover.Trigger
             className="ui-button primary alternate"
             aria-label={t("More actions|Другие действия")}
-            disabled={locked}
+            disabled={locked || !enabled}
           >
             <Icon paths={ChevronDown} />
           </Popover.Trigger>

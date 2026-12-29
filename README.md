@@ -36,7 +36,7 @@ The [preview](playground/discord) adapts dc-lang-intellij’s src/main/resources
 
 ## Optional Discord integration
 
-The default build works offline after loading. Set repository variables `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` and `DISCORD_CLIENT_ID` together for Discord login. Configure the sibling dc-lang-bot project first. Its README covers the database, provider and worker setup. The browser receives a publishable key only. Server emoji images come from Discord CDN. Only an explicit send confirmation queues the rendered payload through Supabase. Run `npm run test:discord` after building to exercise the integration with mocked endpoints.
+The default build works offline after loading. Set repository variables `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` and `DISCORD_CLIENT_ID` together for Discord login. Configure the sibling dc-lang-bot project first. Its README covers the database, provider and worker setup. The browser receives a publishable key only. Server emoji images come from Discord CDN. Send and Edit immediately queue the rendered message through Supabase. Run `npm run test:discord` after building to exercise the integration with mocked endpoints.
 
 Ctrl+Space suggests valid components and arguments through the Rust language server in WebAssembly. Hover for illustrated help. The smile button copies Unicode or an alias. Export is at the bottom of the editor. Examples are available on the start screen and in the filename menu.
 
@@ -53,10 +53,10 @@ Tests build the site, run Rust adapter checks and exercise desktop and mobile la
 
 Run `cargo build --locked` before using the local command. It accepts a file path and declaration name, reads a JSON object from stdin and writes the payload to stdout. See [Rust](examples/welcome.rs), [Python](docs/welcome.py) and [Java](docs/Welcome.java). The latter two call this process while the SDK checkouts contain only plans.
 
+The browser saves your language, file, component and cursor. The logo opens the home page. Under the preview, choose a channel or paste a Discord message link. A bare message ID needs a selected or remembered channel. Done saves the binding per account, file and component without sending. The arrow offers the opposite action. Only messages by this bot can be edited.
+
 ## GitHub Pages
 
 [DC Lang Pages](.github/workflows/pages.yml) is manual. It needs readable sibling repositories under the same owner with compatible default branches. A normal run builds and tests the dist artifact. For an authorized release, select GitHub Actions as the Pages source and explicitly enable deploy on main. Relative resource URLs support the project prefix.
 
 [Apache License 2.0](LICENSE)
-
-Settings stores the language choice locally. Reload restores the last file, component and cursor. Click the logo to return home. The blue button below the code opens Discord sign-in or the destination picker. Confirm a send to save the destination and message ID in this browser. Each account, file and component has its own message binding. Click the ID to change it, or use the arrow to send a separate message. Edits use the same permission checks as sends.

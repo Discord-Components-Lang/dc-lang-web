@@ -182,6 +182,7 @@ export function mountActions(
   exportNode,
   themeNode,
   emojiNode,
+  source,
   documentKey,
   toggleLanguage,
   notice,
@@ -209,6 +210,7 @@ export function mountActions(
         />
         {createPortal(
           <EmojiPicker
+            source={source}
             key={custom[0]?.id || "local"}
             custom={custom}
             t={t}

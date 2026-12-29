@@ -39,17 +39,26 @@ const emojis = EMOJI_LIST.split("\n").map((line) => {
     search: [char, name, ...aliases].join(" "),
   };
 });
+const aliases = new Map();
+for (const emoji of emojis)
+  for (const alias of emoji.search.split(" ").slice(1))
+    aliases.set(alias, emoji.char);
+export function aliasImage(name) {
+  const char = aliases.get(name);
+  return char && emojiSource(char);
+}
 function Art({ item }) {
   const url = item.url || emojiSource(item.char);
   return url ? <img alt="" src={url} loading="lazy" /> : item.char;
 }
-export function EmojiPicker({ t, notice, custom = [] }) {
+export function EmojiPicker({ t, notice, custom = [], source }) {
+  const insert = React.useRef(false);
   const [group, select] = React.useState(0);
   const [query, filter] = React.useState("");
   const [alias, format] = React.useState(false);
   const [hover, inspect] = React.useState(null);
   const groups = custom.length
-    ? [...categories, ["guild", Server, "Server|Сервер"]]
+    ? [["guild", Server, "Server|Сервер"], ...categories]
     : categories;
   const active = groups[group] ? group : 0;
   const term = query
@@ -60,19 +69,21 @@ export function EmojiPicker({ t, notice, custom = [] }) {
   const rows = [
     ...custom.map((item) => ({
       ...item,
-      group: categories.length,
+      group: 0,
       search: item.name.toLowerCase(),
     })),
-    ...emojis,
+    ...(custom.length
+      ? emojis.map((item) => ({ ...item, group: item.group + 1 }))
+      : emojis),
   ].filter((item) =>
     term ? item.search.includes(term) : item.group === active,
   );
   const selected = hover || rows[0];
   async function copy(item) {
+    const text = item.code || (alias ? ":" + item.name + ":" : item.char);
+    if (insert.current) source.insert(text);
     try {
-      await navigator.clipboard.writeText(
-        item.code || (alias ? ":" + item.name + ":" : item.char),
-      );
+      await navigator.clipboard.writeText(text);
       notice("Emoji copied|Эмодзи скопирован");
     } catch {
       notice("Clipboard unavailable|Буфер обмена недоступен");
@@ -80,13 +91,20 @@ export function EmojiPicker({ t, notice, custom = [] }) {
   }
   return (
     <Popover.Root
-      onOpenChange={() => {
+      onOpenChange={(open) => {
+        if (open && custom.length) select(0);
         filter("");
         inspect(null);
       }}
     >
       <Popover.Trigger
         id="emoji-trigger"
+        onPointerDown={() => {
+          insert.current = source.focused;
+        }}
+        onKeyDown={() => {
+          insert.current = false;
+        }}
         title={t("Emoji|Эмодзи")}
         aria-label={t("Emoji|Эмодзи")}
       >
@@ -95,6 +113,13 @@ export function EmojiPicker({ t, notice, custom = [] }) {
       <Popover.Portal>
         <Popover.Content
           className="emoji-panel"
+          onCloseAutoFocus={(event) => {
+            if (insert.current) {
+              event.preventDefault();
+              source.focus();
+              insert.current = false;
+            }
+          }}
           align="end"
           sideOffset={6}
           collisionPadding={8}

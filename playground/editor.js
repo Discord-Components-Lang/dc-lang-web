@@ -5,8 +5,79 @@ import { EditorView, keymap } from "@codemirror/view";
 import { indentWithTab } from "@codemirror/commands";
 import { indentUnit } from "@codemirror/language";
 import { EditorState, StateEffect, StateField } from "@codemirror/state";
-import { Decoration } from "@codemirror/view";
+import { aliasImage } from "./emoji";
+import { Decoration, ViewPlugin, WidgetType } from "@codemirror/view";
 import { setDiagnostics } from "@codemirror/lint";
+
+const updateEmoji = StateEffect.define();
+class InlineEmoji extends WidgetType {
+  constructor(text, url) {
+    super();
+    this.text = text;
+    this.url = url;
+  }
+  eq(other) {
+    return this.url === other.url && this.text === other.text;
+  }
+  toDOM() {
+    const image = document.createElement("img");
+    image.className = "cm-inline-emoji";
+    image.src = this.url;
+    image.alt = image.title = this.text;
+    image.draggable = false;
+    return image;
+  }
+}
+// Replacements affect only the visible editor. Copy, undo, WASM and exports use the original source.
+const emojiWidgets = ViewPlugin.fromClass(
+  class {
+    constructor(view) {
+      this.images = new Map();
+      this.decorations = this.scan(view);
+    }
+    update(update) {
+      let changed = false;
+      for (const tr of update.transactions)
+        for (const e of tr.effects)
+          if (e.is(updateEmoji)) {
+            this.images = e.value;
+            changed = true;
+          }
+      if (changed || update.docChanged || update.viewportChanged)
+        this.decorations = this.scan(update.view);
+    }
+    scan(view) {
+      const marks = [];
+      for (const { from, to } of view.visibleRanges) {
+        const text = view.state.sliceDoc(from, to);
+        for (const match of text.matchAll(
+          /<a?:(\w{2,32}):(\d{17,20})>|:([\w+~-]+):/g,
+        )) {
+          const [raw, , id, name] = match;
+          const url = id
+            ? this.images.get(id)
+            : aliasImage(name) || this.images.get(name);
+          if (!url) continue;
+          const start = from + match.index;
+          marks.push(
+            Decoration.replace({ widget: new InlineEmoji(raw, url) }).range(
+              start,
+              start + raw.length,
+            ),
+          );
+        }
+      }
+      return Decoration.set(marks);
+    }
+  },
+  {
+    decorations: (p) => p.decorations,
+    provide: (plugin) =>
+      EditorView.atomicRanges.of(
+        (view) => view.plugin(plugin)?.decorations ?? Decoration.none,
+      ),
+  },
+);
 
 const updateTokens = StateEffect.define();
 const semantic = StateField.define({
@@ -109,6 +180,7 @@ export function editor(id, change, cursor, ask) {
     basicSetup,
     assistance(ask),
     semantic,
+    emojiWidgets,
     indentUnit.of("    "),
     EditorView.theme({}, { dark: true }),
     EditorView.lineWrapping,
@@ -132,6 +204,31 @@ export function editor(id, change, cursor, ask) {
     extensions,
   });
   return {
+    get focused() {
+      return view.hasFocus;
+    },
+    focus() {
+      view.focus();
+    },
+    insert(text) {
+      view.dispatch({
+        ...view.state.replaceSelection(text),
+        scrollIntoView: true,
+        userEvent: "input.type",
+      });
+    },
+    catalog(rows) {
+      view.dispatch({
+        effects: updateEmoji.of(
+          new Map(
+            rows.flatMap((e) => [
+              [e.id, e.url],
+              [e.name, e.url],
+            ]),
+          ),
+        ),
+      });
+    },
     get position() {
       return {
         offset: view.state.selection.main.head,
