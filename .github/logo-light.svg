@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-70 0 351 78" shape-rendering="crispEdges">
+  <title>dc-lang</title>
+  <defs>
+    <linearGradient id="bubble" x2="1" y2="1"><stop stop-color="#34b2ff"/><stop offset="1" stop-color="#5865f2"/></linearGradient>
+  </defs>
+  <g transform="translate(-59,10)">
+    <path fill="#3344b6" d="M7 6H49V11H54V43H49V48H24V53H18V58H12V48H7V43H2V11H7Z"/>
+    <path fill="url(#bubble)" d="M5 2H47V7H52V39H47V44H22V49H16V54H10V44H5V39H0V7H5Z"/>
+    <path fill="white" d="M15 10H22V15H16V21H12V25H16V31H22V36H11V28H7V18H11V10Z M30 10H41V18H45V28H41V36H30V31H36V25H40V21H36V15H30Z"/>
+    <path fill="white" d="M23 20H29V26H23Z"/>
+  </g>
+  <defs>
+    <linearGradient id="g" x1="18" y1="0" x2="263" y2="0" gradientUnits="userSpaceOnUse" color-interpolation="linearRGB">
+      <stop offset="0%" stop-color="#399af2"/>
+      <stop offset="6%" stop-color="#3b93f3"/>
+      <stop offset="20%" stop-color="#3e8cf4"/>
+      <stop offset="39%" stop-color="#4385f4"/>
+      <stop offset="61%" stop-color="#487ef4"/>
+      <stop offset="80%" stop-color="#4d76f4"/>
+      <stop offset="94%" stop-color="#536ef3"/>
+      <stop offset="100%" stop-color="#5865f2"/>
+    </linearGradient>
+    <linearGradient id="gs" x1="18" y1="0" x2="263" y2="0" gradientUnits="userSpaceOnUse" color-interpolation="linearRGB">
+      <stop offset="0%" stop-color="#1b4a74"/>
+      <stop offset="6%" stop-color="#1c4775"/>
+      <stop offset="20%" stop-color="#1d4375"/>
+      <stop offset="39%" stop-color="#204075"/>
+      <stop offset="61%" stop-color="#223c75"/>
+      <stop offset="80%" stop-color="#253875"/>
+      <stop offset="94%" stop-color="#273475"/>
+      <stop offset="100%" stop-color="#2a3074"/>
+    </linearGradient>
+  </defs>
+  <g fill="url(#gs)">
+    <rect x="29" y="20" width="9" height="20"/>
+    <rect x="38" y="20" width="9" height="10"/>
+    <rect x="47" y="30" width="9" height="10"/>
+    <rect x="65" y="20" width="9" height="20"/>
+    <rect x="74" y="20" width="9" height="10"/>
+    <rect x="83" y="20" width="9" height="10"/>
+    <rect x="119" y="20" width="9" height="20"/>
+    <rect x="155" y="30" width="9" height="10"/>
+    <rect x="164" y="20" width="9" height="10"/>
+    <rect x="173" y="20" width="9" height="20"/>
+    <rect x="191" y="20" width="9" height="20"/>
+    <rect x="200" y="30" width="9" height="10"/>
+    <rect x="218" y="20" width="9" height="20"/>
+    <rect x="236" y="20" width="9" height="20"/>
+    <rect x="245" y="20" width="9" height="10"/>
+    <rect x="254" y="20" width="9" height="10"/>
+    <rect x="29" y="40" width="9" height="20"/>
+    <rect x="38" y="50" width="9" height="10"/>
+    <rect x="47" y="40" width="9" height="10"/>
+    <rect x="65" y="40" width="9" height="20"/>
+    <rect x="74" y="50" width="9" height="10"/>
+    <rect x="83" y="50" width="9" height="10"/>
+    <rect x="119" y="40" width="9" height="20"/>
+    <rect x="128" y="50" width="9" height="10"/>
+    <rect x="137" y="50" width="9" height="10"/>
+    <rect x="155" y="40" width="9" height="20"/>
+    <rect x="164" y="40" width="9" height="10"/>
+    <rect x="173" y="40" width="9" height="20"/>
+    <rect x="191" y="40" width="9" height="20"/>
+    <rect x="209" y="40" width="9" height="10"/>
+    <rect x="218" y="40" width="9" height="20"/>
+    <rect x="236" y="40" width="9" height="20"/>
+    <rect x="245" y="50" width="9" height="10"/>
+    <rect x="254" y="40" width="9" height="20"/>
+  </g>
+  <g fill="url(#g)">
+    <rect x="27" y="18" width="9" height="20"/>
+    <rect x="36" y="18" width="9" height="10"/>
+    <rect x="45" y="28" width="9" height="10"/>
+    <rect x="63" y="18" width="9" height="20"/>
+    <rect x="72" y="18" width="9" height="10"/>
+    <rect x="81" y="18" width="9" height="10"/>
+    <rect x="117" y="18" width="9" height="20"/>
+    <rect x="153" y="28" width="9" height="10"/>
+    <rect x="162" y="18" width="9" height="10"/>
+    <rect x="171" y="18" width="9" height="20"/>
+    <rect x="189" y="18" width="9" height="20"/>
+    <rect x="198" y="28" width="9" height="10"/>
+    <rect x="216" y="18" width="9" height="20"/>
+    <rect x="234" y="18" width="9" height="20"/>
+    <rect x="243" y="18" width="9" height="10"/>
+    <rect x="252" y="18" width="9" height="10"/>
+    <rect x="27" y="38" width="9" height="20"/>
+    <rect x="36" y="48" width="9" height="10"/>
+    <rect x="45" y="38" width="9" height="10"/>
+    <rect x="63" y="38" width="9" height="20"/>
+    <rect x="72" y="48" width="9" height="10"/>
+    <rect x="81" y="48" width="9" height="10"/>
+    <rect x="117" y="38" width="9" height="20"/>
+    <rect x="126" y="48" width="9" height="10"/>
+    <rect x="135" y="48" width="9" height="10"/>
+    <rect x="153" y="38" width="9" height="20"/>
+    <rect x="162" y="38" width="9" height="10"/>
+    <rect x="171" y="38" width="9" height="20"/>
+    <rect x="189" y="38" width="9" height="20"/>
+    <rect x="207" y="38" width="9" height="10"/>
+    <rect x="216" y="38" width="9" height="20"/>
+    <rect x="234" y="38" width="9" height="20"/>
+    <rect x="243" y="48" width="9" height="10"/>
+    <rect x="252" y="38" width="9" height="20"/>
+  </g>
+</svg>
