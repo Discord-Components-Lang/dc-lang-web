@@ -132,6 +132,24 @@ export function editor(id, change, cursor, ask) {
     extensions,
   });
   return {
+    get position() {
+      return {
+        offset: view.state.selection.main.head,
+        top: view.scrollDOM.scrollTop,
+      };
+    },
+    restore(pos) {
+      if (!Number.isInteger(pos?.offset)) return;
+      view.dispatch({
+        selection: {
+          anchor: Math.max(0, Math.min(pos.offset, view.state.doc.length)),
+        },
+      });
+      if (Number.isFinite(pos.top))
+        requestAnimationFrame(() => {
+          view.scrollDOM.scrollTop = pos.top;
+        });
+    },
     get text() {
       return view.state.doc.toString();
     },

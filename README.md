@@ -58,3 +58,5 @@ Run `cargo build --locked` before using the local command. It accepts a file pat
 [DC Lang Pages](.github/workflows/pages.yml) is manual. It needs readable sibling repositories under the same owner with compatible default branches. A normal run builds and tests the dist artifact. For an authorized release, select GitHub Actions as the Pages source and explicitly enable deploy on main. Relative resource URLs support the project prefix.
 
 [Apache License 2.0](LICENSE)
+
+Settings stores the language choice locally. Reload restores the last file, component and cursor. Click the logo to return home. The blue button below the code opens Discord sign-in or the destination picker. Confirm a send to save the destination and message ID in this browser. Each account, file and component has its own message binding. Click the ID to change it, or use the arrow to send a separate message. Edits use the same permission checks as sends.

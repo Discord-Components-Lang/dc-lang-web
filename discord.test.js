@@ -95,7 +95,7 @@ try {
             channels: [{ name: "news", id: "20" }],
             emojis: [{ name: "party_test_icon", id: "123456789012345678" }],
           },
-          send: { message: "42" },
+          send: { message: "123456789012345679" },
         }[op],
       );
     }
@@ -103,12 +103,17 @@ try {
     return route.abort();
   });
   await p.goto(base);
-  await p.click(".account-trigger");
-  await p.getByText("Sign in with Discord", { exact: true }).click();
-  await p.getByText("Tester", { exact: true }).waitFor();
   await p.locator("#home").getByText("LevelUp.dc").click();
   await p.locator("#preview").getByText(/Nova/).first().waitFor();
   await p.click(".account-trigger");
+  await p.getByText("Invite bot").waitFor();
+  await p.keyboard.press("Escape");
+  await p.getByText("Sign in to send").click();
+  await p.waitForSelector(".deliver:enabled");
+  await p.click(".account-trigger");
+  await p.getByText("Tester", { exact: true }).waitFor();
+  await p.keyboard.press("Escape");
+  await p.click(".deliver");
   const refresh = p.getByRole("button", { name: "Refresh servers" });
   await p.getByText("Loading servers…").waitFor();
   assert.ok(await refresh.isVisible());
@@ -136,14 +141,47 @@ try {
   assert.equal(catalogAttempts, 3);
   assert.equal(calls.length, 2);
   p.once("dialog", (d) => d.dismiss());
-  await p.getByText("Send message", { exact: true }).click();
+  await p.click(".confirm-delivery");
   assert.equal(calls.length, 2);
   p.once("dialog", (d) => d.accept());
-  await p.getByText("Send message", { exact: true }).click();
+  await p.click(".confirm-delivery");
   await p.getByText("Message sent", { exact: true }).waitFor();
   assert.equal(calls.length, 3);
   assert.equal(calls[2].body.payload.flags, 32768);
   assert(!JSON.stringify(calls).includes("message LevelUp"));
+  await p.waitForSelector(".deliver:enabled");
+  assert.equal(await p.textContent(".deliver"), "Edit");
+  assert.equal(await p.textContent(".destination"), "123456789012345679");
+  await p.click(".alternate");
+  assert.equal(await p.locator(".alternatives button").count(), 1);
+  assert.equal(await p.textContent(".alternatives button"), "Send");
+  assert.ok(
+    (await p.locator(".alternatives").boundingBox()).y <
+      (await p.locator(".alternate").boundingBox()).y,
+  );
+  await p.keyboard.press("Escape");
+  await p.reload();
+  await p.waitForSelector(".deliver:enabled");
+  assert.equal(await p.textContent(".deliver"), "Edit");
+  await p.setViewportSize({ width: 375, height: 812 });
+  assert.ok(
+    await p.evaluate(
+      () =>
+        document.querySelector("#delivery").getBoundingClientRect().right <=
+        innerWidth,
+    ),
+  );
+  if (process.env.SHOTS)
+    await p.screenshot({ path: "/tmp/discord-mobile.png" });
+  p.once("dialog", (d) => d.accept());
+  await p.click(".deliver");
+  await p.getByText("Message updated", { exact: true }).waitFor();
+  assert.equal(calls.at(-1).body.edit.id, "123456789012345679");
+  assert.equal(calls.at(-1).body.edit.payload.flags, 32768);
+  assert.equal(calls.at(-1).body.channel, "20");
+  assert.equal(calls.at(-1).body.guild, "10");
+  assert.equal(calls.at(-1).body.payload, undefined);
+  await p.setViewportSize({ width: 1280, height: 840 });
   await p.click("#emoji-trigger");
   await p.click('.emoji-groups button[aria-label="Server"]');
   await p.click('.emoji-grid button[aria-label=":party_test_icon:"]');
@@ -160,7 +198,7 @@ try {
   await p.waitForSelector("#preview img.unicodeEmoji");
   await p.click(".account-trigger");
   await p.getByText("Sign out", { exact: true }).click();
-  await p.getByText("Sign in with Discord", { exact: true }).waitFor();
+  await p.getByText("Sign in to send").waitFor();
   assert.deepEqual(errors, []);
   assert.deepEqual(unexpected, []);
   console.log(

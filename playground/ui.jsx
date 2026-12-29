@@ -182,6 +182,8 @@ export function mountActions(
   exportNode,
   themeNode,
   emojiNode,
+  documentKey,
+  toggleLanguage,
   notice,
   exportFile,
   getMessage,
@@ -196,15 +198,15 @@ export function mountActions(
     }
     return (
       <>
-        {DISCORD_CONFIG && (
-          <Account
-            t={t}
-            valid={valid}
-            notice={notice}
-            getMessage={getMessage}
-            onEmoji={onEmoji}
-          />
-        )}
+        <Account
+          documentKey={documentKey()}
+          toggleLanguage={toggleLanguage}
+          t={t}
+          valid={valid}
+          notice={notice}
+          getMessage={getMessage}
+          onEmoji={onEmoji}
+        />
         {createPortal(
           <EmojiPicker
             key={custom[0]?.id || "local"}

@@ -52,3 +52,24 @@ export async function requestPersistence() {
     /* Ordinary storage may still work. */
   }
 }
+
+// Keep preferences separate from the file index and scope them to this Pages project.
+const preferences =
+  "dc-lang-web:preferences:" +
+  location.pathname.replace(/index\.html$/, "") +
+  ":";
+const memory = new Map();
+export function remember(key, value) {
+  memory.set(key, value);
+  try {
+    localStorage.setItem(preferences + key, JSON.stringify(value));
+  } catch {}
+}
+export function recall(key) {
+  if (memory.has(key)) return memory.get(key);
+  try {
+    return JSON.parse(localStorage.getItem(preferences + key));
+  } catch {
+    return null;
+  }
+}

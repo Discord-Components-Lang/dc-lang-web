@@ -3,7 +3,14 @@ import { splitter } from "./split";
 import { toCanvas } from "html-to-image";
 import welcome from "./Welcome.dc";
 import rewards from "./Rewards.dc";
-import { files, refreshFiles, saveFile, requestPersistence } from "./files";
+import {
+  remember,
+  recall,
+  files,
+  refreshFiles,
+  saveFile,
+  requestPersistence,
+} from "./files";
 import { mountActions, mountFiles } from "./ui.jsx";
 import "./style.css";
 import {
@@ -27,6 +34,7 @@ const icon = (name) =>
   createElement(icons[name], { width: 17, height: 17, "aria-hidden": true });
 const $ = (id) => document.getElementById(id);
 let ru = navigator.language.startsWith("ru");
+if (typeof recall("ru") === "boolean") ru = recall("ru");
 const t = (s) => s.split("|")[Number(ru)] || s.split("|")[0];
 const samples = [
   { name: "LevelUp", source: level.trim() },
@@ -57,6 +65,13 @@ const actions = mountActions(
   $("export"),
   $("themes"),
   $("emoji"),
+  () => JSON.stringify([active, selected]),
+  () => {
+    ru = !ru;
+    remember("ru", ru);
+    locale();
+  },
+
   notice,
   exportFile,
   () => {
@@ -75,8 +90,7 @@ function locale() {
   $("split").setAttribute("aria-label", t("Resize panels|Размер панелей"));
   $("toast").hidden = true;
   document.documentElement.lang = ru ? "ru" : "en";
-  $("lang").querySelector("span").textContent = ru ? "RU" : "EN";
-  $("lang").title = ru ? "English" : "Русский";
+
   $("target").setAttribute(
     "aria-label",
     t("Preview component|Компонент превью"),
@@ -105,15 +119,21 @@ function route() {
   $("home").hidden = docs || !!active;
   $("workspace").hidden = docs || !active;
   $("docs").hidden = !docs;
-  $("actions").hidden = docs;
+
   $("guide").classList.toggle("active", docs);
   $("play").classList.toggle("active", !docs);
   document.title = "DC Lang · " + $(docs ? "guide" : "play").textContent;
   window.scrollTo(0, 0);
 }
 window.onhashchange = route;
-$("lang").onclick = () => {
-  ru = !ru;
+$("brand").onclick = (event) => {
+  event.preventDefault();
+  save();
+  if (dirty) return;
+  active = undefined;
+  remember("current", null);
+  cancelRender();
+  history.replaceState(null, "", location.pathname + location.search);
   locale();
 };
 function notice(s) {
@@ -138,7 +158,9 @@ document.addEventListener(
   true,
 );
 function save() {
-  if (!active || !dirty) return;
+  if (!active) return;
+  remember("current", { name: active, ...source.position });
+  if (!dirty) return;
   dirty = !saveFile(active, source.text, selected);
   if (dirty && $("save-error").hidden)
     notice(
@@ -151,7 +173,7 @@ window.addEventListener("pagehide", save);
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) save();
 });
-function load(name) {
+function load(name, position) {
   requestPersistence();
   save();
   if (active === name) return;
@@ -169,7 +191,8 @@ function load(name) {
     draft?.source ??
     sample?.source ??
     'message Main() {\n    text("Hello!")\n}';
-  dirty = true;
+  source.restore(position);
+  dirty = !position;
   save();
   render();
 }
@@ -348,6 +371,8 @@ function display(r) {
   else preview.error(msg, check.onclick);
 }
 locale();
+const last = recall("current");
+if (files.has(last?.name)) load(last.name, last);
 
 fetch("core.wasm")
   .then((r) => r.arrayBuffer())

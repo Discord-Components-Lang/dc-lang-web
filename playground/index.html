@@ -15,16 +15,15 @@
   <body>
     <header>
       <nav>
-        <img src="logo.svg" alt="DC Lang" width="147" />
+        <a id="brand" href="#home"
+          ><img src="logo.svg" alt="DC Lang" width="147"
+        /></a>
         <a href="#play" id="play"><span data-t="Editor|Редактор"></span></a>
         <a href="#docs" id="guide"
           ><span data-t="Documentation|Справочник"></span
         ></a>
         <div class="spacer"></div>
         <div id="actions"></div>
-        <button id="lang">
-          <span>EN</span>
-        </button>
       </nav>
     </header>
     <main id="home"></main>
@@ -42,6 +41,7 @@
           <div id="emoji"></div>
         </div>
         <div id="source"></div>
+        <div id="delivery"></div>
         <div class="status">
           <button id="check" aria-live="polite"></button
           ><span class="spacer"></span><span id="cursor"></span>

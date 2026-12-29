@@ -365,6 +365,7 @@ try {
   await check("second");
   await edit("source", read("examples/templates/Feedback.dc"));
   await check("Your feedback");
+  await p.click(".account-trigger");
   await p.click("#lang");
   await p.click("#guide");
   await p.locator("article:visible h1").getByText("Первое сообщение").waitFor();
@@ -493,6 +494,10 @@ try {
   await p.unroute("**/core.wasm");
   await p.setViewportSize({ width: 1280, height: 800 });
   await p.reload();
+  await check("second");
+  assert.equal(await p.inputValue("#target"), "Two");
+  assert.equal(await p.getAttribute("html", "lang"), "ru");
+  await p.click("#brand");
   await p.waitForSelector("#home .recent-files button");
   if (process.env.SHOTS) await p.screenshot({ path: "/tmp/recents.png" });
   assert.equal(
@@ -521,6 +526,8 @@ try {
     };
   });
   await blocked.goto(url);
+  await blocked.locator("#preview").getByText("second").waitFor();
+  await blocked.click("#brand");
   await blocked.click("#home .create-file");
   await blocked.fill("[name=filename]", "Notes.dc");
   await blocked.press("[name=filename]", "Enter");

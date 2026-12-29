@@ -987,22 +987,114 @@ article summary {
 .hljs-comment {
   color: #939ba9;
 }
-.account-trigger {
-  max-width: min(160px, 24vw);
-  white-space: nowrap;
-  display: block;
-  text-overflow: ellipsis;
+
+#brand {
+  padding: 0;
+}
+#brand:hover {
+  background: none;
+}
+#editor {
+  position: relative;
+}
+#editor:has(#delivery:not(:empty)) #source {
+  margin-bottom: 60px;
+}
+#source .cm-scroller {
+  margin-right: 12px;
+}
+
+#delivery {
+  position: absolute;
+  bottom: 52px;
+  right: 32px;
+  max-width: calc(100% - 44px);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  z-index: 3;
+  font-size: 14px;
+}
+.delivery-buttons {
+  display: flex;
+  flex: none;
+  border-radius: 7px;
   overflow: hidden;
-  font-size: 13px;
+}
+.delivery-buttons button.ui-button {
+  border-radius: 0;
+}
+.delivery-buttons .alternate {
+  border-left: 1px solid #ffffff50;
+  padding: 0 10px;
+}
+.destination {
+  min-width: 32px;
+  height: 36px;
+  background: var(--popup);
+  color: #c6cafa;
+  border: 1px solid #44454d;
+  font: 12px var(--mono);
+}
+.destination span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.destination:hover:enabled {
+  background: #393b45;
+}
+.alternatives {
+  width: auto;
+  min-width: 148px;
+}
+.account-trigger {
+  color: #ced0da;
+  width: 36px;
+  height: 36px;
+}
+.account-trigger svg {
+  width: 20px;
+  height: 20px;
 }
 .account {
   display: grid;
-  gap: 6px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
   padding: 12px;
 }
-.account a {
-  justify-content: start;
+.account :is(input, select) {
+  width: 100%;
+  min-width: 0;
+}
+.account input {
+  margin-top: 6px;
+}
+.account .identity {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 8px;
+  border-block: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.identity img,
+.identity b {
+  border-radius: 50%;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  background: #505bbb;
+}
+.settings #lang {
+  justify-content: space-between;
+  font-size: 14px;
   padding: 10px;
+}
+.settings strong {
+  font-weight: 500;
   color: #b8c2ff;
 }
 .account .refresh-servers:disabled {
@@ -1013,10 +1105,16 @@ article summary {
 .account [role="alert"] {
   color: #ff979a;
 }
-@media (max-width: 450px) {
-  .account-trigger {
-    padding: 5px;
-    font-size: 12px;
-    max-width: 60px;
+@media (max-width: 575px) {
+  #editor:has(#delivery:not(:empty)) #source {
+    margin-bottom: 52px;
+  }
+  #delivery {
+    bottom: 46px;
+    right: 24px;
+    max-width: calc(100% - 32px);
+  }
+  .destination {
+    height: 32px;
   }
 }

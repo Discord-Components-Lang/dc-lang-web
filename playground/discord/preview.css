@@ -14,7 +14,7 @@
   overflow: auto;
   background: var(--bg);
   text-rendering: geometricPrecision;
-  margin: 0;
+  margin: 0 12px 0 0;
   color: var(--text);
   font:
     16px/1.375 "gg sans",
