@@ -1,0 +1,6 @@
+message Welcome(name: String, show: Bool = true) {
+    text("Hello, $name!")
+    if show {
+        action_row { success("Join", "join") }
+    }
+}

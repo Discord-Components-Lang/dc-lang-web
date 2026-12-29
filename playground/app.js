@@ -1,0 +1,342 @@
+import { splitter } from "./split";
+import { toCanvas } from "html-to-image";
+import welcome from "./Welcome.dc";
+import rewards from "./Rewards.dc";
+import { files, refreshFiles, saveFile, requestPersistence } from "./files";
+import { mountActions, mountFiles } from "./ui.jsx";
+import "./style.css";
+import {
+  createElement,
+  RotateCcw,
+  Monitor,
+  Smartphone,
+  CircleCheck,
+  TriangleAlert,
+} from "lucide";
+import { editor } from "./editor";
+import { createPreview } from "./preview";
+import { guide } from "../docs/guide";
+import level from "./LevelUp.dc";
+const icons = {
+  RotateCcw,
+  Monitor,
+  Smartphone,
+  CircleCheck,
+  TriangleAlert,
+};
+const icon = (name) =>
+  createElement(icons[name], { width: 17, height: 17, "aria-hidden": true });
+const $ = (id) => document.getElementById(id);
+let ru = navigator.language.startsWith("ru");
+const t = (s) => s.split("|")[Number(ru)] || s.split("|")[0];
+const samples = [
+  { name: "LevelUp", source: level.trim() },
+  { name: "Welcome", source: welcome.trim() },
+  SHARED.find((s) => s.name === "Feedback"),
+  { name: "Rewards", source: rewards.trim() },
+];
+splitter($("workspace"), $("split"));
+let active, answer, timer, timeout, worker, module, toastTimer;
+let dirty = false,
+  selected = "";
+const fileUI = mountFiles($("home"), $("files"), samples, load);
+const script = URL.createObjectURL(
+  new Blob([WORKER], { type: "text/javascript" }),
+);
+const preview = createPreview($("preview"));
+const source = editor("source", schedule, $("cursor"));
+document
+  .querySelectorAll("[data-i]")
+  .forEach((n) => n.replaceWith(icon(n.dataset.i)));
+function tip(b) {
+  b.title = t(b.dataset.tip);
+  b.setAttribute("aria-label", b.title);
+}
+const actions = mountActions(
+  $("actions"),
+  $("export"),
+  $("themes"),
+  samples,
+  load,
+  exportFile,
+);
+function locale() {
+  fileUI(t, active);
+  actions(t, !!answer?.output);
+  $("split").setAttribute("aria-label", t("Resize panels|Размер панелей"));
+  $("toast").hidden = true;
+  document.documentElement.lang = ru ? "ru" : "en";
+  $("lang").querySelector("span").textContent = ru ? "RU" : "EN";
+  $("lang").title = ru ? "English" : "Русский";
+  $("target").setAttribute(
+    "aria-label",
+    t("Preview component|Компонент превью"),
+  );
+  document
+    .querySelectorAll("[data-t]")
+    .forEach((n) => (n.textContent = t(n.dataset.t)));
+  document.querySelectorAll("[data-tip]").forEach(tip);
+  guide($("docs"), t, SHARED, (name) => {
+    load(name);
+    location.hash = "play";
+  });
+  route();
+  if (answer) display(answer);
+}
+function route() {
+  const docs = location.hash === "#docs";
+  $("home").hidden = docs || !!active;
+  $("workspace").hidden = docs || !active;
+  $("docs").hidden = !docs;
+  $("actions").hidden = docs;
+  $("guide").classList.toggle("active", docs);
+  $("play").classList.toggle("active", !docs);
+  document.title = "DC Lang · " + $(docs ? "guide" : "play").textContent;
+  window.scrollTo(0, 0);
+}
+window.onhashchange = route;
+$("lang").onclick = () => {
+  ru = !ru;
+  locale();
+};
+function notice(s) {
+  clearTimeout(toastTimer);
+  $("toast").textContent = t(s);
+  $("toast").hidden = false;
+  toastTimer = setTimeout(() => ($("toast").hidden = true), 2000);
+}
+document.addEventListener(
+  "keydown",
+  (e) => {
+    if (
+      e.key === "Enter" &&
+      (e.ctrlKey || e.metaKey) &&
+      !$("workspace").hidden
+    ) {
+      e.preventDefault();
+      e.stopPropagation();
+      render();
+    }
+  },
+  true,
+);
+function save() {
+  if (!active || !dirty) return;
+  dirty = !saveFile(active, source.text, selected);
+  if (dirty && $("save-error").hidden)
+    notice(
+      "Storage unavailable. Download your file.|Не удалось сохранить файл. Скачайте его.",
+    );
+  $("save-error").hidden = !dirty;
+}
+setInterval(save, 10000);
+window.addEventListener("pagehide", save);
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) save();
+});
+function load(name, reset = false) {
+  requestPersistence();
+  save();
+  if (active === name && !reset) return;
+  refreshFiles(active);
+  active = name;
+  const sample = samples.find((s) => s.name === name);
+  const draft = !reset && files.get(name);
+  selected = draft?.target ?? sample?.name ?? "Main";
+  $("target").replaceChildren(new Option(selected));
+  $("target").disabled = true;
+  $("reset").hidden = !sample;
+  fileUI(t, active);
+  route();
+  source.text =
+    draft?.source ??
+    sample?.source ??
+    'message Main() {\n    text("Hello!")\n}';
+  dirty = true;
+  save();
+  render();
+}
+$("reset").onclick = () => load(active, true);
+$("target").onchange = () => {
+  selected = $("target").value;
+  dirty = true;
+  render();
+};
+for (const id of ["desktop", "mobile"])
+  $(id).onclick = () => {
+    $("preview").classList.toggle("narrow", id === "mobile");
+    if (answer?.output) preview.render(JSON.parse(answer.output), t);
+    for (const b of ["desktop", "mobile"])
+      $(b).setAttribute("aria-pressed", id === b);
+  };
+$("desktop").click();
+async function capture(node) {
+  const image = await toCanvas(node, {
+    pixelRatio: 2,
+    style: { margin: "0" },
+    // SVG foreignObject can drop @font-face size-adjust. Apply it in pixels
+    // while preserving the original computed line heights and box dimensions.
+    onCloneNode(original, copy) {
+      if (!(original instanceof HTMLElement)) return;
+      const style = getComputedStyle(original);
+      if (!style.fontFamily.includes("DCFallback")) return;
+      const scale =
+        style.fontStyle === "italic"
+          ? 0.97
+          : Number(style.fontWeight) >= 500
+            ? 0.88
+            : 0.9;
+      copy.style.fontSize = parseFloat(style.fontSize) * scale + "px";
+    },
+    fontEmbedCSS: Array.from(document.styleSheets[0].cssRules)
+      .filter(
+        (rule) =>
+          rule.type === CSSRule.FONT_FACE_RULE &&
+          rule.cssText.includes("DCFallback"),
+      )
+      .map((rule) => rule.cssText.replace(/size-adjust:[^;]+;/g, ""))
+      .join("\n"),
+  });
+  const canvas = document.createElement("canvas");
+  canvas.width = image.width + 80;
+  canvas.height = image.height + 80;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = getComputedStyle($("preview")).backgroundColor;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(image, 40, 40);
+  const png = await new Promise((resolve) => canvas.toBlob(resolve));
+  if (!png) throw Error("PNG");
+  return png;
+}
+function download(blob, filename) {
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(blob);
+  link.download = filename;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+}
+
+async function exportFile(format, action) {
+  if (format !== "dc" && !answer?.output) return;
+  const filename =
+    format === "dc" ? active + ".dc" : answer.name + "." + format;
+  const content = format === "dc" ? source.text : answer?.output;
+  try {
+    if (action === "download") {
+      const blob =
+        format === "png"
+          ? await capture(preview.captureTarget())
+          : new Blob([content], {
+              type:
+                format === "dc"
+                  ? "text/plain;charset=utf-8"
+                  : "application/json",
+            });
+      download(blob, filename);
+      return;
+    }
+    if (format === "png") {
+      if (!window.ClipboardItem || !navigator.clipboard?.write)
+        throw Error("Clipboard unavailable");
+      await navigator.clipboard.write([
+        new ClipboardItem({
+          "image/png": capture(preview.captureTarget()),
+        }),
+      ]);
+    } else await navigator.clipboard.writeText(content);
+    notice("Copied ." + format + "|Скопировано ." + format);
+  } catch {
+    notice(
+      action === "download"
+        ? "Download failed. Try again.|Не удалось скачать файл. Попробуйте ещё раз."
+        : "Copy failed. Try downloading the file.|Не удалось скопировать. Попробуйте скачать файл.",
+    );
+  }
+}
+function cancelRender() {
+  clearTimeout(timer);
+  clearTimeout(timeout);
+  worker?.terminate();
+  worker = null;
+  answer = null;
+  actions(t, false);
+  $("check").textContent = module ? "…" : t("Loading…|Загрузка…");
+  $("check").classList.remove("bad");
+  $("check").onclick = null;
+  $("check").title = "";
+}
+function schedule() {
+  dirty = true;
+  cancelRender();
+  timer = setTimeout(render, 180);
+}
+function render() {
+  cancelRender();
+  if (!module || !active) return;
+  const request = {
+    source: source.text,
+    name: selected,
+  };
+  const current = (worker = new Worker(script));
+  const finish = (r) => {
+    if (worker !== current) return;
+    clearTimeout(timeout);
+    worker.terminate();
+    worker = null;
+    display(r);
+  };
+  worker.onmessage = (e) => finish(e.data);
+  worker.onerror = (e) => finish({ error: e.message || "Worker error" });
+  timeout = setTimeout(
+    () => finish({ error: t("Render timed out|Превышено время рендера") }),
+    4000,
+  );
+  worker.postMessage({ module, request });
+}
+function display(r) {
+  answer = r;
+  if (r.names) {
+    $("target").replaceChildren(...r.names.map((n) => new Option(n)));
+    $("target").value = r.name;
+    if (selected !== r.name) {
+      selected = r.name;
+      dirty = true;
+    }
+  } else
+    $("target").replaceChildren(
+      new Option(t("Discord preview|Превью Discord")),
+    );
+  $("target").disabled = !r.names?.length;
+  const code = r.diagnostic;
+  const focusSource = source.mark(r.error ? r : null, r.tokens);
+  const check = $("check");
+  check.classList.toggle("bad", !!r.error);
+  check.onclick = r.error ? focusSource : null;
+  const msg = code
+    ? code.code +
+      " · " +
+      (code.start.line + 1) +
+      ":" +
+      (code.start.column + 1) +
+      " " +
+      r.error
+    : r.error;
+  check.replaceChildren(
+    icon(r.error ? "TriangleAlert" : "CircleCheck"),
+    msg || t("No issues|Ошибок нет"),
+  );
+  check.title = msg || "";
+  actions(t, !!r.output);
+  if (r.output) preview.render(JSON.parse(r.output), t);
+  else preview.error(msg, check.onclick);
+}
+locale();
+
+fetch("core.wasm")
+  .then((r) => r.arrayBuffer())
+  .then((buf) => WebAssembly.compile(buf))
+  .then((m) => {
+    module = m;
+    render();
+  })
+  .catch((e) => display({ error: "WASM: " + e.message }));

@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; connect-src 'self'; base-uri 'self'; form-action 'none'"
+    />
+    <title>DC Lang</title>
+    <link rel="icon" href="bot.svg" />
+    <link rel="stylesheet" href="app.css" />
+    <script defer src="app.js"></script>
+  </head>
+  <body>
+    <header>
+      <nav>
+        <img src="logo.svg" alt="DC Lang" width="147" />
+        <a href="#play" id="play"><span data-t="Editor|Редактор"></span></a>
+        <a href="#docs" id="guide"
+          ><span data-t="Documentation|Справочник"></span
+        ></a>
+        <div class="spacer"></div>
+        <div id="actions"></div>
+        <button id="lang">
+          <span>EN</span>
+        </button>
+      </nav>
+    </header>
+    <main id="home"></main>
+    <main id="workspace" hidden>
+      <section id="editor">
+        <div class="bar">
+          <div id="files"></div>
+          <span
+            id="save-error"
+            role="alert"
+            hidden
+            data-t="Unsaved|Не сохранено"
+          ></span>
+          <div class="spacer"></div>
+          <div id="export"></div>
+        </div>
+        <div id="source"></div>
+        <div class="status">
+          <button id="check" aria-live="polite"></button
+          ><span class="spacer"></span><span id="cursor"></span>
+          <button id="reset" data-tip="Reset example|Сбросить пример">
+            <i data-i="RotateCcw"></i>
+          </button>
+        </div>
+      </section>
+      <div
+        id="split"
+        role="separator"
+        tabindex="0"
+        aria-controls="editor discord"
+        aria-valuemin="25"
+        aria-valuemax="75"
+        aria-valuenow="50"
+      ></div>
+      <section id="discord" data-discord-theme="darker">
+        <div class="bar">
+          <select id="target" disabled></select>
+          <span class="spacer"></span>
+          <div class="switch">
+            <button id="desktop" data-tip="Desktop|Компьютер">
+              <i data-i="Monitor"></i></button
+            ><button id="mobile" data-tip="Mobile|Телефон">
+              <i data-i="Smartphone"></i>
+            </button>
+          </div>
+          <div id="themes"></div>
+        </div>
+        <div id="preview"></div>
+      </section>
+    </main>
+    <main id="docs" hidden></main>
+    <div id="toast" aria-live="polite" hidden></div>
+  </body>
+</html>

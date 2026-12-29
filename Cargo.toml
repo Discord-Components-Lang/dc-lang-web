@@ -1,0 +1,17 @@
+[package]
+name = "dc-web"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+dc-lang-core = { path = "../dc-lang-rust/crates/core" }
+serde_json = "1"
+
+[profile.release]
+opt-level = "s"
+lto = true
+strip = true

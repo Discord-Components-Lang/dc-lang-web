@@ -1,0 +1,79 @@
+/* Base semantic tokens from the Rust LSP. */
+.dc-keyword {
+  color: #cba6ff;
+  font-weight: 600;
+}
+.dc-type {
+  color: #ffce90;
+}
+.dc-struct {
+  color: #ffdba5;
+}
+.dc-function {
+  color: #88beff;
+}
+.dc-parameter {
+  color: #ffaaca;
+}
+.dc-variable {
+  color: #e7bcff;
+}
+.dc-property {
+  color: #82d8ea;
+}
+.dc-string {
+  color: #a0e3bf;
+}
+.dc-number {
+  color: #ffad82;
+}
+.dc-comment {
+  color: #939ba9;
+  font-style: italic;
+}
+.dc-operator {
+  color: #bfc3cf;
+}
+.dc-enumMember {
+  color: #ffba8d;
+}
+
+/* Component families refine the function token. */
+.dc-layout {
+  color: #b5a0ff;
+}
+.dc-content {
+  color: #78ddeb;
+}
+.dc-media {
+  color: #88beff;
+}
+.dc-button {
+  color: #ffb27b;
+}
+.dc-select {
+  color: #e4c57f;
+}
+.dc-form {
+  color: #f59fd1;
+}
+.dc-menu {
+  color: #f49398;
+}
+.dc-builtin {
+  color: #aabfff;
+}
+
+/* Opening and closing delimiters share a depth color. */
+.dc-bracket-0 {
+  color: #ffda80;
+}
+.dc-bracket-1 {
+  color: #db9cff;
+}
+.dc-bracket-2 {
+  color: #75caff;
+}
+.dc-bracket-3 {
+  color: #ff99ad;
+}

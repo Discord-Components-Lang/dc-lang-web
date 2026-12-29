@@ -1,0 +1,66 @@
+name: DC Lang Pages
+on:
+  workflow_dispatch:
+    inputs:
+      deploy:
+        type: boolean
+        description: Publish tested site to GitHub Pages
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: dc-lang-web
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: dc-lang-web
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository_owner }}/dc-lang-rust
+          ref: 3d2202392043dbedc69f6f2e054f5395c1cefae6
+          path: dc-lang-rust
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository_owner }}/dc-lang-intellij
+          ref: 7eea1a6186b09f9b56f9381ffc4b3300d4ebbece
+          path: dc-lang-intellij
+          sparse-checkout: src/main/twemoji-17.0.3.zip
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - run: rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown
+      - run: rustup override set stable
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm test
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dc-lang-web/dist
+
+  deploy:
+    if: inputs.deploy && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: deployment

@@ -1,0 +1,112 @@
+import schema from "../../dc-lang-rust/crates/core/schema.json";
+import rust from "../examples/welcome.rs";
+import python from "./welcome.py";
+import java from "./Welcome.java";
+
+export function guide(root, t, openCases, open) {
+  root.replaceChildren();
+  function add(tag, txt, parent = root) {
+    const n = document.createElement(tag);
+    n.textContent = txt;
+    parent.append(n);
+    return n;
+  }
+  const sidebar = add("aside", "");
+  const article = add("article", "");
+  const para = (s) => add("p", t(s), article);
+  const code = (s) => add("pre", s.trim(), article);
+  function topic(s) {
+    const heading = add("h2", t(s), article);
+    const link = add("button", t(s), sidebar);
+    link.onclick = () => heading.scrollIntoView();
+  }
+  add("h1", "DC Lang " + schema.version, article);
+  topic("First message|Первое сообщение");
+  para(
+    'Open Welcome and change the default in name: String = "Ada". Remove the default to see $name. Set show to false to hide the Join button.|Откройте Welcome и измените значение в name: String = "Ada". Уберите значение по умолчанию, чтобы увидеть $name. Задайте show равным false, чтобы скрыть кнопку Join.',
+  );
+  const example = (name) => {
+    const b = add("button", t("Open |Открыть ") + name + ".dc", article);
+    b.onclick = () => open(name);
+  };
+  example("Welcome");
+  para(
+    "Edits render automatically. Choose a component above the preview. Drag the divider to resize or double-click to reset. Open the clipboard beside the filename. Choose .dc for the source, .json for the payload or .png for the preview, then select Copy or Download. Click the filename to search or create files. Edits are saved in this browser every 10 seconds. Clearing site data removes these files.|Правки применяются автоматически. Выберите компонент над превью. Перетащите границу между панелями или дважды нажмите на неё для сброса. Нажмите значок буфера обмена справа от имени файла. Выберите .dc для исходника, .json для результата или .png для снимка превью. Нажмите «Копировать» или «Скачать». Нажмите на имя файла для поиска или создания файла. Правки сохраняются в браузере каждые 10 секунд. Очистка данных сайта удалит файлы.",
+  );
+  para(
+    "After the initial load you can disconnect. The browser runs Rust via WebAssembly without a token. The preview approximates Discord. Links, media and bot actions stay local.|После загрузки можно отключить сеть. Браузер запускает Rust через WebAssembly без токена. Превью приблизительно передаёт вид в Discord. Ссылки, медиа и действия бота не вызывают сетевых запросов.",
+  );
+  topic("Language|Язык");
+  para(
+    "Declare at least one message or modal. Use PascalCase for templates and structs, UPPER_CASE for constants and snake_case for parameters and fields. Names are case-sensitive. Put // comments after code. Braces define nesting.|Объявите хотя бы одно message или modal. Имена шаблонов и структур пишите в PascalCase, константы в UPPER_CASE, параметры и поля в snake_case. Регистр важен. Комментарий // ставьте после кода. Вложенность задают фигурные скобки.",
+  );
+  para(
+    "Bind a JSON object by name. String, Bool, Int and Float take strings, booleans and numbers. List<T> takes an array and a struct takes an object. Omit optional keys to apply defaults in declaration order. Constants are local to the file.|Передайте JSON-объект с ключами по именам параметров. String принимает строку, Bool логическое значение, Int и Float числа. Для List<T> нужен массив, для struct объект. Пропущенные параметры получают значения по умолчанию в порядке объявления. Константы видны в пределах файла.",
+  );
+  para(
+    "Interpolate $name or ${player.name} inside strings. Use if and else for branches. In for index, reward in player.rewards the index starts at zero. An else block after the loop handles an empty list. See Rewards below.|Внутри строки подставляйте $name или ${player.name}. Ветви задаются через if и else. В цикле for index, reward in player.rewards индекс начинается с нуля. Блок else после цикла обрабатывает пустой список. См. Rewards ниже.",
+  );
+  topic("Components|Компоненты");
+  para(
+    "Put text inside a message. Group content with container and add a color with hex. Place up to five buttons or a single select in action_row. The first button argument is its label, the second is the custom_id sent to your handler. A link takes a URL instead.|Добавьте text в message. Сгруппируйте содержимое в container и задайте цвет через hex. В action_row поместите до пяти кнопок или один список выбора. Первый аргумент кнопки задаёт подпись, второй передаёт custom_id обработчику. У link вторым идёт URL.",
+  );
+  code(
+    'message Panel() {\n    container(color=hex("#5865F2")) {\n        text("Choose an action")\n        action_row { primary("Start", "start") }\n    }\n}',
+  );
+  para(
+    "A modal has 1–5 top-level components. Wrap one input in each label. Use short for a single line or paragraph for long text. Fixed title and custom_id headers stay out of the input object. Messages carry flags 32768 and allow up to 40 components.|В форме от одного до пяти компонентов верхнего уровня. В каждый label вложите одно поле. Для одной строки используйте short, для длинного текста paragraph. Фиксированные title и custom_id формы не входят в параметры JSON. Сообщения получают flags 32768 и содержат до 40 компонентов.",
+  );
+  para(
+    "Expand a schema entry to see available fields and children. Fields depend on style and context. Use the listed style names in place of button and text_input.|Раскройте элемент схемы, чтобы увидеть поля и дочерние элементы. Набор полей зависит от стиля и контекста. Вместо button и text_input пишите имена стилей из списка.",
+  );
+  const aliases = { button: schema.buttons, text_input: schema.inputs };
+  const catalog = add("div", "", article);
+  catalog.className = "catalog";
+  for (const [name, c] of Object.entries(schema.components)) {
+    const d = add("details", "", catalog);
+    add("summary", aliases[name]?.join(", ") || name, d);
+    if (c.fields.length)
+      add("p", t("Fields · |Поля · ") + c.fields.join(", "), d);
+    if (c.children.length)
+      add(
+        "p",
+        t("Children · |Внутри · ") +
+          c.children.flatMap((n) => aliases[n] || [n]).join(", "),
+        d,
+      );
+  }
+  topic("Diagnostics|Диагностика");
+  para(
+    "Click a diagnostic to focus the source. DC001 marks an invalid token, DC002 a syntax error and DC003 a validation failure. Only .dc can be copied or downloaded while there are errors.|Нажмите на ошибку для перехода к коду. DC001 означает неверную лексему, DC002 ошибку синтаксиса, DC003 ошибку проверки. При ошибке можно скопировать или скачать только .dc.",
+  );
+  topic("Shared examples|Общие примеры");
+  para(
+    "These are the original templates and inputs for the Rust API. The editor uses inline defaults for Welcome and a list of strings in Rewards to reproduce the same results. Generated component IDs can differ. Keep custom_id unchanged.|Здесь приведены исходные шаблоны и параметры для Rust API. Для того же результата в редакторе Welcome задаёт имя по умолчанию, а Rewards использует список строк. Сгенерированные ID компонентов могут различаться. Значения custom_id сохраняются точно.",
+  );
+  for (const s of openCases) {
+    add("h3", s.name + ".dc", article);
+    code(s.source);
+    add("h4", t("Input|Вход"), article);
+    code(s.input);
+    const d = add("details", "", article);
+    add("summary", t("Expected JSON|Эталонный JSON"), d);
+    add("pre", JSON.stringify(JSON.parse(s.expected), null, 2), d);
+    example(s.name);
+  }
+  topic("Rust");
+  para(
+    "Run from dc-lang-web with dc-lang-rust checked out alongside it. Compile the source once and reuse the program with different arguments.|Запускайте из dc-lang-web с соседним каталогом dc-lang-rust. Скомпилируйте шаблон один раз и вызывайте render с разными параметрами.",
+  );
+  code(rust);
+  code("cargo run --example welcome");
+  topic("Python & Java");
+  para(
+    "The checked-out SDK repositories contain plans only. Build the dc-lang-web command with cargo build. These examples launch that local Rust process, write UTF-8 JSON to stdin and read stdout on success. Errors go to stderr with a nonzero exit code.|В текущих репозиториях SDK есть только планы. Соберите утилиту dc-lang-web командой cargo build. Примеры запускают локальный процесс Rust, записывают JSON в UTF-8 в stdin и читают stdout при успехе. Ошибки идут в stderr с ненулевым кодом выхода.",
+  );
+  add("h3", "Python 3", article);
+  code(python);
+  code("python3 docs/welcome.py");
+  add("h3", "Java 17+", article);
+  code(java);
+  code("java docs/Welcome.java");
+}

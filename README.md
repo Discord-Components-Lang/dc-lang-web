@@ -9,22 +9,46 @@
 
 # DC Lang · Web
 
-**Planned site.** Read the language guide and try templates locally in a browser. No installable release or implementation is available here.
+[Open the editor](https://discord-components-lang.github.io/dc-lang-web/)
 
-## First milestone
+Edit a .dc message or modal, set defaults in the declaration and copy or download .dc, .json or a .png preview. Switch between English and Russian in the header. The [guide](docs/guide.js) and [playground](playground/PLAN.md) run in one static page.
 
-Keep the guide and playground together. Run JS/TS and WASM in the browser. Verify rendering offline with network access disabled.
+## Build locally
 
-[Implementation plan](playground/PLAN.md) · [Next steps](docs/PLAN.md)
-
-## Try the templates today
-
-With sibling checkouts of dc-lang-examples and dc-lang-rust, run the Rust reference cases from this directory.
+Check out dc-lang-web and dc-lang-rust (3d22023, including crates/core and crates/lsp) as siblings. Use stable Rust with rustup, Node.js 24+ with npm and Python 3. Run from dc-lang-web.
 
 ```sh
-cargo run --manifest-path ../dc-lang-examples/rust/Cargo.toml
+rustup target add wasm32-unknown-unknown
+npm ci
+npm run build
+npm start
 ```
 
-Include the input and expected behavior when proposing a new case.
+Open [the playground](http://127.0.0.1:4173/) or [the guide](http://127.0.0.1:4173/#docs). Open LevelUp, wait for the first preview and disconnect. Use Ctrl+Enter to render immediately. Click the filename to find a recent file or create one. Choose the component above the preview. The editor saves changes and the selection to localStorage every 10 seconds, on file switches and when leaving the page. It requests persistent storage on the first file action. The browser may decline or clear data. Download important files as .dc. Reloading requires access to the site.
+
+The [toolbar](playground/ui.jsx) uses locally bundled shadcn/ui Button and DropdownMenu components adapted to the project CSS. CodeMirror handles editing. A worker runs dc-lang-core compiled to WebAssembly with a four-second timeout. The browser never uploads templates or inputs. Fonts, scripts, examples and the compiler are bundled. No bot token is needed. The Discord preview supports basic Markdown, represents media locally and does not send interactions. Rust diagnostics retain their original wording. Clipboard access requires localhost or HTTPS.
+
+The palette icon beside the phone switches only the Discord preview between Light, Ash, Dark and Onyx. PNG export uses the selected theme. Component families have separate colors and matching brackets share a color at each nesting depth.
+
+The [web palette](playground/syntax.css) maps colors to semantic token names. The WASM build includes the Rust LSP index and semantic tokens. Set `name: String = "Ada"` in the declaration. Required strings without defaults appear as `$name`, numbers as zero and booleans as false. The copied JSON includes those placeholders. The editor version of Rewards uses a list of strings in place of Player. The guide retains the original templates and external arguments for the Rust API. Drag the splitter or use arrow keys. Double-click or press Enter to reset it.
+
+The [preview](playground/discord) adapts dc-lang-intellij’s src/main/resources/preview.html at 7eea1a6. For the build, place dc-lang-intellij alongside the other repositories. Only src/main/twemoji-17.0.3.zip is required. No IDE installation is needed. The site bundles unchanged [Twemoji 17.0.3](https://github.com/jdecked/twemoji/tree/v17.0.3) graphics by Twitter and contributors under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+## Verify
+
+Install JDK 17+ and run the following in a terminal.
+
+```sh
+npx playwright install chromium
+npm test
+```
+
+Tests build the site, run Rust adapter checks and exercise desktop and mobile layouts in Chromium at /dc-lang-web/ with the network disabled after loading. Welcome and Feedback match the reference JSON structurally. Rewards uses different generated component IDs. Tests validate their positivity and uniqueness before ignoring only those IDs.
+
+Run `cargo build --locked` before using the local command. It accepts a file path and declaration name, reads a JSON object from stdin and writes the payload to stdout. See [Rust](examples/welcome.rs), [Python](docs/welcome.py) and [Java](docs/Welcome.java). The latter two call this process while the SDK checkouts contain only plans.
+
+## GitHub Pages
+
+[DC Lang Pages](.github/workflows/pages.yml) is manual. It needs readable sibling repositories under the same owner with compatible default branches. A normal run builds and tests the dist artifact. For an authorized release, select GitHub Actions as the Pages source and explicitly enable deploy on main. Relative resource URLs support the project prefix.
 
 [Apache License 2.0](LICENSE)

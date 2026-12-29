@@ -1,0 +1,31 @@
+const BRAND: Color = hex("#5865F2")
+
+struct Reward {
+	name: String
+	amount: Int
+}
+
+struct Player {
+	name: String
+	is_premium: Bool
+	rewards: List<Reward>
+}
+
+message Rewards(player: Player, accent = BRAND, show = true) {
+	container(color=accent) {
+		text("## Награды ${player.name}")
+		if player.is_premium {
+			text("💎 Premium")
+		}
+		if show {
+			for index, reward in player.rewards {
+				text("$index · ${reward.name} × ${reward.amount}")
+			} else {
+				text("Пока нет наград")
+			}
+		}
+		action_row {
+			primary("Обновить", "refresh")
+		}
+	}
+}

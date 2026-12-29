@@ -1,0 +1,13 @@
+message LevelUp(name: String = "Nova", level: Int = 12) {
+    container(color=hex("#5865F2")) {
+        text("## 🎉 Level up!")
+        text("Congrats, **$name**! You reached level **$level**.")
+        separator()
+        text("🏆 **Rewards**")
+        text("🪙 500 coins  •  💎 10 gems")
+        action_row {
+            primary("Claim rewards", "claim")
+            secondary("View profile", "profile")
+        }
+    }
+}

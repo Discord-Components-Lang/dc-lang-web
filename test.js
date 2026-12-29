@@ -1,0 +1,470 @@
+import { chromium } from "playwright";
+import { createServer } from "node:http";
+import { readFileSync, writeFileSync } from "node:fs";
+import { strict as assert } from "node:assert";
+import { execFileSync } from "node:child_process";
+
+const read = (path) => readFileSync(path, "utf8");
+const expected = (name) =>
+  JSON.parse(read("examples/expected/" + name + ".json"));
+function normalize(obj) {
+  const ids = new Set();
+  function visit(v) {
+    if (!v || typeof v !== "object") return;
+    if (typeof v.type === "number") {
+      assert(Number.isSafeInteger(v.id) && v.id > 0 && !ids.has(v.id));
+      ids.add(v.id);
+      delete v.id;
+    }
+    Object.values(v).forEach(visit);
+  }
+  visit(obj);
+  return obj;
+}
+for (const [tool, ...args] of [
+  ["cargo", "run", "--locked", "--example", "welcome"],
+  ["python3", "docs/welcome.py"],
+  ["java", "docs/Welcome.java"],
+]) {
+  assert.deepEqual(JSON.parse(execFileSync(tool, args)), expected("Welcome"));
+  console.log(tool, "Welcome OK");
+}
+const prefix = "/dc-lang-web/";
+const server = createServer((req, res) => {
+  const file = req.url.slice(prefix.length) || "index.html";
+  const mime = {
+    html: "text/html",
+    js: "text/javascript",
+    css: "text/css",
+    svg: "image/svg+xml",
+    wasm: "application/wasm",
+  }[file.split(".").at(-1)];
+  if (!req.url.startsWith(prefix) || !mime || !/^[\w.-]+$/.test(file)) {
+    res.writeHead(404).end();
+    return;
+  }
+  res.writeHead(200, { "Content-Type": mime });
+  res.end(readFileSync("dist/" + file));
+});
+await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+let browser;
+try {
+  browser = await chromium.launch();
+  const url = "http://127.0.0.1:" + server.address().port + prefix;
+  const context = await browser.newContext({
+    locale: "en-US",
+    permissions: ["clipboard-read", "clipboard-write"],
+    viewport: { width: 1440, height: 800 },
+  });
+  const p = await context.newPage();
+  p.setDefaultTimeout(5000);
+
+  const errors = [],
+    requests = [];
+  p.on("pageerror", (e) => errors.push(String(e)));
+  p.on("console", (m) => {
+    if (m.type() === "error") errors.push(m.text());
+  });
+  p.on("request", (r) => {
+    if (!r.url().startsWith("blob:") && !r.url().startsWith("data:"))
+      requests.push(r.url());
+  });
+  const check = async (text) =>
+    p.locator("#preview").getByText(text, { exact: false }).first().waitFor();
+  const edit = async (id, s) => {
+    await p.click("#" + id + " .cm-content");
+    await p.keyboard.press("Control+a");
+    if (s) await p.keyboard.insertText(s);
+    else await p.keyboard.press("Backspace");
+  };
+  if (process.env.SHOTS) {
+    await p.route("**/core.wasm", async (route) => {
+      await p.waitForSelector("#home .create-file");
+      for (const width of [1440, 375]) {
+        await p.setViewportSize({ width, height: 800 });
+        await p.screenshot({ path: "/tmp/loading" + width + ".png" });
+      }
+      await p.setViewportSize({ width: 1440, height: 800 });
+      await route.continue();
+    });
+  }
+  await p.goto(url);
+  await p.getByText("Open LevelUp example").click();
+  await check("Nova");
+  await p.evaluate(() => document.fonts.ready);
+  const size = async (selector) =>
+    await p
+      .locator("#preview " + selector)
+      .first()
+      .boundingBox();
+  assert.equal((await size(".avatar")).width, 40);
+  assert.equal((await size(".button")).height, 32);
+  assert((await size(".box")).width < 400);
+  assert.equal(await p.locator("#preview .unicodeEmoji").count(), 4);
+  assert(requests.every((r) => r.startsWith(url)));
+  requests.length = 0;
+  await context.setOffline(true);
+  assert.equal(await p.evaluate(() => navigator.onLine), false);
+  if (process.env.SHOTS)
+    await p.screenshot({ path: "/tmp/web.png", fullPage: true });
+  await p.focus("#examples");
+  await p.keyboard.press("ArrowDown");
+  await p.waitForSelector("[role=menuitem]:focus");
+  await p.keyboard.press("Escape");
+  await p.waitForSelector("#examples:focus");
+  const selectFormat = async (ext) => {
+    await p.click("#export-trigger");
+    await p.getByRole("radio", { name: "." + ext, exact: true }).check();
+  };
+  const copy = async (ext) => {
+    await selectFormat(ext);
+    await p.click("#copy");
+    await p.getByText("Copied ." + ext, { exact: true }).waitFor();
+  };
+  const download = async (ext, name) => {
+    await selectFormat(ext);
+    const event = p.waitForEvent("download");
+    await p.click("#download");
+    const file = await event;
+    assert.equal(file.suggestedFilename(), name + "." + ext);
+    return readFileSync(await file.path());
+  };
+  async function png(name) {
+    await copy("png");
+    const bytes = await p.evaluate(async () => {
+      const [item] = await navigator.clipboard.read();
+      return Array.from(
+        new Uint8Array(await (await item.getType("image/png")).arrayBuffer()),
+      );
+    });
+    const image = Buffer.from(bytes);
+    assert.equal(image.toString("ascii", 1, 4), "PNG");
+    assert(image.readUInt32BE(16) > 200 && image.readUInt32BE(20) > 100);
+    if (process.env.SHOTS) writeFileSync("/tmp/" + name + ".png", image);
+  }
+  assert.equal(await p.locator("#local,#input,#output,.tools").count(), 0);
+  assert((await p.locator(".dc-parameter").count()) >= 4);
+  assert.equal(await p.locator("#cursor + #reset").count(), 1);
+  await p.click("#export-trigger");
+  await p.locator(".export-popover").waitFor();
+  if (process.env.SHOTS) await p.screenshot({ path: "/tmp/export.png" });
+  await p.keyboard.press("Escape");
+  await p.waitForSelector("#export-trigger:focus");
+  const palette = async (label) => {
+    await p.click("#theme");
+    const item = p.getByRole("menuitemradio", { name: label, exact: true });
+    await item.click();
+    await p.waitForSelector(".theme-menu", { state: "hidden" });
+  };
+  const editorColors = () =>
+    p.evaluate(() =>
+      [
+        "body",
+        "header",
+        "#editor .bar",
+        ".dc-layout",
+        ".dc-content",
+        ".dc-button",
+      ].map((selector) => {
+        const style = getComputedStyle(document.querySelector(selector));
+        return [style.backgroundColor, style.color];
+      }),
+    );
+  const initial = await editorColors();
+  assert.equal(new Set(initial.slice(3).map(([, color]) => color)).size, 3);
+  assert.deepEqual(await p.locator(".dc-button").allTextContents(), [
+    "primary",
+    "secondary",
+  ]);
+  assert.deepEqual(await p.locator(".dc-bracket-0").allTextContents(), [
+    "(",
+    ")",
+    "{",
+    "}",
+  ]);
+  await p.click("#theme");
+  assert.equal(
+    await p.getByRole("menuitemradio", { checked: true }).textContent(),
+    "Dark",
+  );
+  if (process.env.SHOTS) await p.screenshot({ path: "/tmp/palette.png" });
+  await p.keyboard.press("Escape");
+  for (const [label, base, surface] of [
+    ["Ash", "rgb(54, 55, 62)", "rgb(57, 58, 65)"],
+    ["Onyx", "rgb(0, 0, 0)", "rgb(10, 10, 12)"],
+    ["Dark", "rgb(32, 32, 36)", "rgb(36, 36, 41)"],
+    ["Light", "rgb(251, 251, 251)", "rgb(255, 255, 255)"],
+  ]) {
+    await palette(label);
+    assert.deepEqual(await editorColors(), initial);
+    assert.deepEqual(
+      await p.evaluate(() =>
+        ["#preview", ".container"].map(
+          (s) =>
+            getComputedStyle(
+              document.querySelector(s) ||
+                document.querySelector("#preview").shadowRoot.querySelector(s),
+            ).backgroundColor,
+        ),
+      ),
+      [base, surface],
+    );
+  }
+  if (process.env.SHOTS) await p.screenshot({ path: "/tmp/light.png" });
+  await png("LevelUp");
+  const corner = await p.evaluate(async () => {
+    const [item] = await navigator.clipboard.read();
+    const img = await createImageBitmap(await item.getType("image/png"));
+    const ctx = document.createElement("canvas").getContext("2d");
+    ctx.drawImage(img, 0, 0);
+    return Array.from(ctx.getImageData(0, 0, 1, 1).data);
+  });
+  assert.deepEqual(corner, [251, 251, 251, 255]);
+  await palette("Dark");
+
+  const pngFile = await download("png", "LevelUp");
+  assert.equal(pngFile.toString("ascii", 1, 4), "PNG");
+  assert.equal(
+    (await download("dc", "LevelUp")).toString(),
+    read("playground/LevelUp.dc").trim(),
+  );
+  assert.equal(JSON.parse(await download("json", "LevelUp")).flags, 32768);
+
+  await p.mouse.move(720, 350);
+  await p.mouse.down();
+  await p.mouse.move(864, 350, { steps: 5 });
+  await p.mouse.up();
+  assert.equal(await p.getAttribute("#split", "aria-valuenow"), "60");
+  await p.focus("#split");
+  await p.keyboard.press("Enter");
+  assert.equal(await p.getAttribute("#split", "aria-valuenow"), "50");
+  await edit(
+    "source",
+    'message Test(xs: List<String> = ["[)]"]) { text("(Hi)") }',
+  );
+  await check("(Hi)");
+  assert.deepEqual(await p.locator(".dc-bracket-1").allTextContents(), [
+    "<",
+    ">",
+    "[",
+    "]",
+    "(",
+    ")",
+  ]);
+  await edit("source", 'message Hello(name: String) { text("Hi $name") }');
+  await check("Hi $name");
+  await edit(
+    "source",
+    'message Hello(name: String = "Alice") { text("Hi $name") }',
+  );
+  await check("Hi Alice");
+  await p.click("#mobile");
+  assert(await p.locator("#preview.narrow").count());
+  assert.equal((await size(".avatar")).width, 36);
+  await p.click("#desktop");
+  for (const name of ["Welcome", "Feedback", "Rewards"]) {
+    await p.click("#examples");
+    await p.getByRole("menuitem", { name: name + ".dc", exact: true }).click();
+    await check(
+      { Feedback: "Your feedback", Welcome: "Hello, Ada!", Rewards: "Premium" }[
+        name
+      ],
+    );
+    await copy("json");
+    const raw = await p.evaluate(() => navigator.clipboard.readText());
+    const payload = JSON.parse(raw);
+    if (name !== "Rewards") assert.deepEqual(payload, expected(name));
+    assert.deepEqual(normalize(payload), normalize(expected(name)));
+    if (name === "Feedback") {
+      await png(name);
+      assert.equal((await size(".modal")).width, 480);
+      assert.equal((await size("textarea")).height, 90);
+      await p.click("#preview .end .primary");
+      await p.waitForSelector("#preview .field.invalid");
+      await p.fill("#preview textarea", "Example feedback for local preview");
+      await p.click("#preview .end .primary");
+      await check("No data sent.");
+      await p.click("#preview .modalClose");
+      assert.equal(await p.inputValue("#preview textarea"), "");
+    }
+    console.log(name, "offline WASM and clipboard OK");
+  }
+  await edit("source", "message Broken(");
+  await p.waitForSelector("#check.bad");
+  await p.click("#export-trigger");
+  assert.equal(await p.locator(".formats input:disabled").count(), 2);
+  assert(await p.locator(".formats input[value=dc]").isChecked());
+  await p.click("#copy");
+  await p.getByText("Copied .dc", { exact: true }).waitFor();
+  assert.equal(
+    await p.evaluate(() => navigator.clipboard.readText()),
+    "message Broken(",
+  );
+  assert.match(await p.textContent("#check"), /DC00/);
+  await edit(
+    "source",
+    'message One() { text("first") }\nmessage Two() { text("second") }',
+  );
+  await p.waitForSelector("#discord #target:enabled");
+
+  await check("first");
+  await p.selectOption("#target", "Two");
+  await check("second");
+  await p.click("#reset");
+  await check("Premium");
+  await p.click("#lang");
+  await p.click("#guide");
+  await p.getByText("Первое сообщение", { exact: true }).last().waitFor();
+  assert.equal(await p.locator("article details pre").count(), 3);
+  await p.getByText("Открыть Feedback.dc").click();
+  await check("Отправить");
+  await p.setViewportSize({ width: 390, height: 844 });
+  await p.waitForSelector('#split[aria-orientation="horizontal"]');
+  await palette("Светлая");
+  assert.equal(
+    await p
+      .locator(".modal")
+      .evaluate((n) => getComputedStyle(n).backgroundColor),
+    "rgb(255, 255, 255)",
+  );
+  await palette("Тёмная");
+  await p.focus("#split");
+  await p.keyboard.press("ArrowDown");
+  assert.equal(await p.getAttribute("#split", "aria-valuenow"), "55");
+  await p.keyboard.press("Enter");
+  await edit(
+    "source",
+    'message Safe() { media_gallery { media("https://example.invalid/private") } text("<img src=x>") }',
+  );
+  await check("https://example.invalid/private");
+  assert.equal(await p.locator("#preview .markup img").count(), 0);
+  await p.click("#reset");
+  await check("Отправить");
+  for (const width of [375, 320, 768, 1024]) {
+    await p.setViewportSize({ width, height: 844 });
+    await p.waitForTimeout(120);
+    assert(
+      await p.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+      "overflow " + width,
+    );
+    await p.click("#export-trigger");
+    const pop = await p.locator(".export-popover").boundingBox();
+    assert(
+      pop.x >= 0 && pop.x + pop.width <= width && pop.y + pop.height <= 844,
+    );
+    if (width === 375 && process.env.SHOTS)
+      await p.screenshot({ path: "/tmp/export-mobile.png" });
+    await p.keyboard.press("Escape");
+    if (width === 375 && process.env.SHOTS)
+      await p.screenshot({ path: "/tmp/mob.png", fullPage: true });
+  }
+  for (const width of [375, 1440]) {
+    await p.setViewportSize({ width, height: 800 });
+    await p.click("#guide");
+    if (process.env.SHOTS)
+      await p.screenshot({ path: "/tmp/docs" + width + ".png" });
+    await p.click("#play");
+    await p.click("#examples");
+    const menu = await p.getByRole("menu").boundingBox();
+    assert(menu.x >= 0 && menu.x + menu.width <= width);
+    if (process.env.SHOTS)
+      await p.screenshot({ path: "/tmp/menu" + width + ".png" });
+    await p.keyboard.press("Escape");
+    await edit("source", "");
+    await p.waitForSelector("#check.bad");
+    if (process.env.SHOTS)
+      await p.screenshot({ path: "/tmp/empty" + width + ".png" });
+    await p.click("#reset");
+    await check("Отправить");
+  }
+  await p.setViewportSize({ width: 375, height: 844 });
+  await p.click("#file");
+  if (process.env.SHOTS) await p.screenshot({ path: "/tmp/file-mobile.png" });
+  await p.click(".file-popover .create-file");
+  await p.fill("input[name=filename]", "Notes.dc");
+  await p.press("input[name=filename]", "Enter");
+  await check("Hello!");
+  assert.equal(await p.textContent("#file"), "Notes.dc");
+  await p.click("#source .cm-content");
+  await p.keyboard.press("Control+z");
+  await check("Hello!");
+  await edit(
+    "source",
+    'message One() { text("first") }\nmessage Two() { text("second") }',
+  );
+  await check("first");
+  await p.selectOption("#discord #target", "Two");
+  await check("second");
+  await p.waitForFunction(
+    () =>
+      Object.keys(localStorage).some(
+        (k) =>
+          k.endsWith(":Notes") && JSON.parse(localStorage[k]).target === "Two",
+      ),
+    null,
+    { timeout: 12500 },
+  );
+  await p.click("#file");
+  await p.fill(".file-search input", "feed");
+  await p.click(".file-popover .recent-files button");
+  await check("Отправить");
+  await p.click("#file");
+  await p.fill(".file-search input", "not");
+  await p.press(".file-search input", "Enter");
+  await check("second");
+  assert.equal(await p.inputValue("#target"), "Two");
+  assert.deepEqual(errors, []);
+  assert.deepEqual(requests, []);
+  console.log(
+    "Diagnostics, editing, templates, RU/EN, viewports OK. Zero additional requests.",
+  );
+  await context.setOffline(false);
+  await p.unroute("**/core.wasm");
+  await p.setViewportSize({ width: 1280, height: 800 });
+  await p.reload();
+  await p.waitForSelector("#home .recent-files button");
+  if (process.env.SHOTS) await p.screenshot({ path: "/tmp/recents.png" });
+  assert.equal(
+    await p.locator("#home .recent-files button").first().textContent(),
+    "Notes.dc",
+  );
+  await p.locator("#home .recent-files button").first().click();
+  await check("second");
+  await p.click("#file");
+  if (process.env.SHOTS) await p.screenshot({ path: "/tmp/files.png" });
+  assert.deepEqual(errors, []);
+  const blocked = await context.newPage();
+  blocked.setDefaultTimeout(5000);
+  await blocked.addInitScript(() => {
+    Object.defineProperties(navigator.storage, {
+      persisted: { value: async () => false },
+      persist: {
+        value: async () => {
+          window.asked = true;
+          return false;
+        },
+      },
+    });
+    Storage.prototype.setItem = () => {
+      throw new DOMException("Full", "QuotaExceededError");
+    };
+  });
+  await blocked.goto(url);
+  await blocked.click("#home .create-file");
+  await blocked.fill("[name=filename]", "Notes.dc");
+  await blocked.press("[name=filename]", "Enter");
+  await blocked.waitForSelector(".new-file [role=alert]");
+  await blocked.fill("[name=filename]", "Offline.dc");
+  await blocked.press("[name=filename]", "Enter");
+  await blocked.waitForSelector("#save-error");
+  assert(await blocked.evaluate(() => window.asked));
+  await blocked.locator("#preview").getByText("Hello!").waitFor();
+  await blocked.close();
+  console.log("Storage denial and duplicate name OK");
+  console.log("New file, search, autosave, reload and component selection OK");
+} finally {
+  await browser?.close();
+  server.close();
+}

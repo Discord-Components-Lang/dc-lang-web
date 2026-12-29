@@ -1,0 +1,23 @@
+{
+  "components": [
+    {
+      "content": "Hello, Ada!",
+      "id": 1,
+      "type": 10
+    },
+    {
+      "components": [
+        {
+          "custom_id": "join",
+          "id": 3,
+          "label": "Join",
+          "style": 3,
+          "type": 2
+        }
+      ],
+      "id": 2,
+      "type": 1
+    }
+  ],
+  "flags": 32768
+}

@@ -1,0 +1,26 @@
+const BRAND: Color = hex("#5865F2")
+
+message Rewards(
+    name: String = "Ada 🌟",
+    is_premium: Bool = true,
+    rewards: List<String> = ["Gold × 3", "Silver × 5"],
+    accent = BRAND,
+    show = true
+) {
+    container(color=accent) {
+        text("## Награды $name")
+        if is_premium {
+            text("💎 Premium")
+        }
+        if show {
+            for index, reward in rewards {
+                text("$index · $reward")
+            } else {
+                text("Пока нет наград")
+            }
+        }
+        action_row {
+            primary("Обновить", "refresh")
+        }
+    }
+}

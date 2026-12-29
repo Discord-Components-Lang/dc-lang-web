@@ -1,0 +1,31 @@
+{
+  "name": "dc-lang-web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "cargo build --locked --release --target wasm32-unknown-unknown --lib && python3 playground/discord/emoji.py && node build.js",
+    "start": "python3 -m http.server 4173 --bind 127.0.0.1 -d dist",
+    "test": "npm run build && cargo test --locked && cargo build --locked && node test.js"
+  },
+  "dependencies": {
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/lint": "^6.9.8",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.5",
+    "@fontsource-variable/inter": "^6.0.1",
+    "@fontsource/jetbrains-mono": "^6.0.1",
+    "@fontsource/noto-sans": "^6.0.1",
+    "@radix-ui/react-dropdown-menu": "^2.3.3",
+    "@radix-ui/react-popover": "^1.5.1",
+    "class-variance-authority": "^0.7.1",
+    "codemirror": "^6.0.2",
+    "esbuild": "^0.28.2",
+    "html-to-image": "^2.3.79",
+    "lucide": "^1.96.0",
+    "playwright": "^1.66.0",
+    "prettier": "^3.10.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  }
+}

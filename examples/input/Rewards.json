@@ -1,0 +1,7 @@
+{
+  "player": {
+    "name": "Ada 🌟",
+    "is_premium": true,
+    "rewards": [{"name": "Gold", "amount": 3}, {"name": "Silver", "amount": 5}]
+  }
+}

@@ -1,0 +1,110 @@
+/* Match dc-lang-intellij/src/main/resources/preview.html. Theme properties
+   belong to the preview and the menu swatches, never the editor. */
+[data-discord-theme] {
+  --discord-border: rgb(151 151 159 / 12%);
+  --field: rgb(0 0 0 / 8%);
+  --warning: #ff878d;
+  --bg: #121214;
+  --overlay: #28282d;
+  --muted: #81828a;
+  --blue: #5865f2;
+  --link: #4d96ee;
+  --hover: rgb(151 151 159/0.16);
+  --secondary: rgb(151 151 159/0.12);
+}
+[data-discord-theme="light"] {
+  color-scheme: light;
+  --bg: #f3f3f4;
+  --overlay: white;
+  --muted: #70717a;
+  --link: #006dd4;
+  --chat: #fbfbfb;
+  --surface: #fff;
+  --discord-border: rgb(151 151 159 / 28%);
+  --message-text: #2e2e34;
+  --ink: #28282d;
+  --sub: #595a63;
+  --field: rgb(0 0 0 / 2%);
+  --warning: #b3142b;
+}
+[data-discord-theme="dark"] {
+  --bg: #2c2d32;
+  --overlay: #3c3d45;
+  --muted: #9d9ea5;
+  --link: #76aff6;
+  --chat: #36373e;
+  --surface: #393a41;
+  --message-text: #f3f3f4;
+  --ink: white;
+  --sub: #c5c6ca;
+}
+[data-discord-theme="darker"] {
+  --chat: #202024;
+  --surface: #242429;
+  --message-text: #efeff1;
+  --ink: #fbfbfb;
+  --sub: #abacb2;
+}
+[data-discord-theme="midnight"] {
+  --bg: black;
+  --overlay: #121214;
+  --muted: #73747d;
+  --link: #2781e7;
+  --chat: #000;
+  --surface: #0a0a0c;
+  --discord-border: rgb(151 151 159 / 20%);
+  --message-text: #d4d5d8;
+  --ink: #dcdcdf;
+  --sub: #96979e;
+  --field: rgb(0 0 0 / 12%);
+}
+
+#discord button {
+  transition: none;
+}
+#discord .bar {
+  background: var(--surface);
+  color: var(--ink);
+  border-color: var(--discord-border);
+}
+#discord .bar strong {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#discord .bar button {
+  color: var(--sub);
+}
+#discord .bar button:is(:hover, [aria-pressed="true"], [data-state="open"]) {
+  color: var(--ink);
+  background: rgb(151 151 159 / 18%);
+}
+#discord .bar button[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 1px rgb(151 151 159 / 30%);
+}
+#discord .bar button:focus-visible {
+  outline: 2px solid var(--ink);
+}
+#themes {
+  display: flex;
+}
+.theme-menu [role="menuitemradio"] {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font:
+    14px "Inter Variable",
+    sans-serif;
+  min-height: 38px;
+}
+.theme-menu .swatch {
+  width: 20px;
+  height: 20px;
+  background: var(--chat);
+  border: 1px solid #ffffff40;
+  border-radius: 50%;
+}
+.theme-menu [data-state="checked"] > span:last-child:not(.swatch) {
+  display: flex;
+  margin-left: auto;
+}

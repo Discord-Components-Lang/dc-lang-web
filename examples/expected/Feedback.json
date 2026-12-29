@@ -1,0 +1,17 @@
+{
+  "components": [
+    {
+      "component": {
+        "custom_id": "comment",
+        "id": 2,
+        "style": 2,
+        "type": 4
+      },
+      "id": 1,
+      "label": "Your feedback",
+      "type": 18
+    }
+  ],
+  "custom_id": "feedback",
+  "title": "Feedback"
+}
