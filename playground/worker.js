@@ -1,16 +1,30 @@
-// Each worker owns a fresh instance of the already compiled module.
+import { recoverPreview } from "./recover";
+
+// Each worker owns a fresh instance. Retry renders use the same WASM buffer.
 onmessage = async ({ data }) => {
   try {
     const { exports: core } = await WebAssembly.instantiate(data.module);
     const { reserve, memory, run, output } = core;
-    const bytes = new TextEncoder().encode(JSON.stringify(data.request));
-    const ptr = reserve(bytes.length);
-    new Uint8Array(memory.buffer, ptr, bytes.length).set(bytes);
-    const len = run();
-    const response = new TextDecoder().decode(
-      new Uint8Array(memory.buffer, output(), len),
-    );
-    postMessage(JSON.parse(response));
+    const encoder = new TextEncoder(),
+      decoder = new TextDecoder();
+    function call(request) {
+      const bytes = encoder.encode(JSON.stringify(request));
+      const ptr = reserve(bytes.length);
+      new Uint8Array(memory.buffer, ptr, bytes.length).set(bytes);
+      const len = run();
+      return JSON.parse(
+        decoder.decode(new Uint8Array(memory.buffer, output(), len)),
+      );
+    }
+    const result = call(data.request);
+    if (!data.request.feature && (result.error || result.names?.length > 1)) {
+      try {
+        recoverPreview(data.request, result, call);
+      } catch {
+        // Unbalanced source or an exhausted retry budget: keep the original diagnostic.
+      }
+    }
+    postMessage(result);
   } catch (error) {
     postMessage({ error: String(error) });
   }

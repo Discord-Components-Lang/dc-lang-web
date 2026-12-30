@@ -16,6 +16,7 @@ export function outline(text, ranges) {
     value: text.slice(from, to),
   }));
   const roots = [];
+  const structures = [];
   let i = 0;
   const peek = () => tokens[i]?.value;
   function take() {
@@ -32,11 +33,21 @@ export function outline(text, ranges) {
         eq;
       do {
         const token = take();
+        // In List<String>=[] the lexer combines the closing bracket and equals.
+        if (!depth && token.value === ">=") {
+          token.from++;
+          token.value = "=";
+        }
         if (!depth && token.value === "=") eq = token;
         if (["(", "["].includes(token.value)) depth++;
         if ([")", "]"].includes(token.value)) depth--;
       } while (depth || ![",", ")"].includes(peek()));
-      fields.push({ first, eq, last: tokens[i - 1] });
+      fields.push({
+        first,
+        eq,
+        last: tokens[i - 1],
+        comma: peek() === "," ? tokens[i] : null,
+      });
       if (peek() === ",") take();
     }
     take();
@@ -61,7 +72,7 @@ export function outline(text, ranges) {
         child.title = text.slice(first.from, tokens[i].from).trim();
       } else {
         if (!Object.hasOwn(components, child.context))
-          throw Error("Unknown component");
+          child.context = "unknown";
         child.fields = args();
       }
       if (peek() === "{") block(child, depth + 1);
@@ -73,24 +84,39 @@ export function outline(text, ranges) {
   while (i < tokens.length) {
     const first = take(),
       name = first.value;
+    if (name === "struct" && tokens[i]) structures.push(tokens[i].value);
     if (name !== "message" && name !== "modal") continue;
+    const identifier = take();
+    const open = peek() === "(" ? tokens[i] : null;
     const node = {
       first,
       name,
       context: name,
-      title: take().value,
+      title: identifier.value,
+      identifier,
       fields: args(),
     };
+    if (open) node.close = tokens[i - 1];
+    for (const field of node.fields) {
+      field.header =
+        name === "modal" &&
+        ["title", "custom_id"].includes(field.first.value) &&
+        field.eq &&
+        !text.slice(field.first.to, field.eq.from).includes(":");
+    }
     block(node, 0);
     roots.push(node);
   }
-  return { roots, tokens };
+  return { roots, tokens, structures };
 }
 
-function snippet(name, text, t) {
+function freshId(name, text) {
   let n = 1;
   while (text.includes('"' + name + n + '"')) n++;
-  const id = '"' + name + n + '"';
+  return '"' + name + n + '"';
+}
+function snippet(name, text, t) {
+  const id = freshId(name, text);
   const label = JSON.stringify(t("Button|Кнопка"));
   const url = '"https://example.com/image.png"';
   const samples = {
@@ -116,7 +142,7 @@ function snippet(name, text, t) {
 }
 
 export function childOptions({ context, children, logic }) {
-  if (!children) return [];
+  if (!children || context === "unknown") return [];
   let options = components[context].children.flatMap((c) =>
     c === "button"
       ? buttons.filter((b) => b !== "premium")
@@ -305,4 +331,23 @@ export function transfer(
     return pos + (before ? put.length : cut.from - cut.to);
   }
   return { from, to, insert, focus, mapPosition };
+}
+
+// Link buttons use a URL instead of a custom ID. Keep the existing caption,
+// formatting, emoji and disabled option when changing the kind of button.
+export function changeButton(text, node, next) {
+  const from = node.first.from;
+  const change = { from, to: node.first.to, insert: next, focus: from };
+  if (node.name === "link" || next === "link") {
+    const field = node.fields.find((f, i) =>
+      f.eq ? ["url", "custom_id"].includes(f.first.value) : i === 1,
+    );
+    if (!field) return;
+    const link = next === "link";
+    change.to = field.last.to;
+    change.insert += text.slice(node.first.to, field.first.from);
+    if (field.eq) change.insert += link ? "url=" : "custom_id=";
+    change.insert += link ? '"https://example.com"' : freshId(next, text);
+  }
+  return change;
 }

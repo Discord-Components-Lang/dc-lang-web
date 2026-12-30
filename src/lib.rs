@@ -37,7 +37,7 @@ fn placeholder(program: &Program, name: &str, ty: &str, budget: &mut usize, dept
 
 pub fn render(request: &Value) -> Value {
     let source = request["source"].as_str().unwrap_or_default();
-    if request["feature"] == "ranges" {
+    if request["feature"] == "ranges" || request["feature"] == "outline" {
         // CodeMirror and JS string offsets count UTF-16 code units.
         let (mut byte, mut offset) = (0, 0);
         let mut advance = |end| {
@@ -45,24 +45,34 @@ pub fn render(request: &Value) -> Value {
             byte = end;
             offset
         };
-        return json!(
-            dc_lang_core::token_ranges(source)
-                .map(|r| [advance(r.start), advance(r.end)])
-                .collect::<Vec<_>>()
-        );
+        let ranges = dc_lang_core::token_ranges(source)
+            .map(|r| [advance(r.start), advance(r.end)])
+            .collect::<Vec<_>>();
+        if request["feature"] == "ranges" {
+            return json!(ranges);
+        }
+        let mut types = json!({});
+        if let Ok(program) = dc_lang_core::compile(source) {
+            for name in program.names() {
+                for param in program.signature(name).unwrap().1 {
+                    types[name][param.name] = json!(param.ty);
+                }
+            }
+        }
+        return json!({"ranges":ranges,"types":types});
     }
     let doc = lsp::Document::new(source.to_owned(), 1);
     if let Some(feature) = request["feature"].as_str() {
         return match feature {
             "tokens" => lsp::tokens(&doc),
-            "hover" | "completion" => doc
+            "hover" | "completion" | "references" => doc
                 .feature(&format!("textDocument/{feature}"), request, "")
                 .unwrap_or(Value::Null),
             _ => Value::Null,
         };
     }
     let mut result = json!({});
-    if request.get("input").is_none() {
+    if request.get("input").is_none() && request["retry"] != true {
         result["tokens"] = lsp::tokens(&doc);
     }
     let program = match &doc.program {

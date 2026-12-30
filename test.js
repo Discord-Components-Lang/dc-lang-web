@@ -357,7 +357,11 @@ try {
   await check("Hello");
   await addBlock("message", "Container");
   await group("container").locator(".empty-group").waitFor();
-  await check("Add a block to “Container” to see the preview.");
+  await visual
+    .locator(".block-error")
+    .getByText("Add a block to “Container” to see the preview.")
+    .waitFor();
+  await check("Hello");
   assert.equal(await visual.locator("textarea").count(), 1);
   const dragText = async (from, to) => {
     const handle = group(from)
@@ -377,8 +381,8 @@ try {
   await group("container").locator("textarea").waitFor();
   await p.click("#redo");
   await group("section").locator("textarea").waitFor();
-  await addBlock("section", "Primary button");
-  await group("section").locator("select").waitFor();
+  await addBlock("section", "Button");
+  await group("section").locator(".button-style").waitFor();
   await addBlock("container", "Accordion");
   await group("collapsible").locator(".empty-group").waitFor();
   await dragText("section", group("collapsible").locator(".empty-group"));
@@ -408,7 +412,53 @@ try {
   await group("section").locator("textarea").waitFor();
   await addBlock("item", "Text");
   await group("item").locator("textarea").waitFor();
-  await addBlock("action_row", "Secondary button");
+  await group("action_row").locator(".component-add").click();
+  const options = await p.getByRole("menuitem").allTextContents();
+  assert(options.includes("Menu button"));
+  assert(
+    !options.some((o) =>
+      [
+        "Primary",
+        "Secondary",
+        "Success",
+        "Danger",
+        "Link",
+        "Purchase",
+        "overflow_menu",
+      ].includes(o),
+    ),
+  );
+  await p.getByRole("menuitem", { name: "Button", exact: true }).click();
+  await group("action_row").locator(".button-style").click();
+  assert.deepEqual(await p.getByRole("menuitemradio").allTextContents(), [
+    "Primary",
+    "Secondary",
+    "Success",
+    "Danger",
+    "Link",
+  ]);
+  assert.equal(
+    await p.getByRole("menuitemradio").locator(".button-line").count(),
+    5,
+  );
+  await p.getByRole("menuitemradio", { name: "Secondary" }).click();
+  await group("secondary").waitFor();
+  await group("secondary").getByLabel("Text", { exact: true }).fill("Details");
+  await group("secondary").locator(".button-style").click();
+  await p.getByRole("menuitemradio", { name: "Link" }).click();
+  await group("link").getByLabel("URL").fill("https://example.com/details");
+  assert.equal(
+    await group("link").getByLabel("Text", { exact: true }).inputValue(),
+    "Details",
+  );
+  await group("link").locator(".button-style").click();
+  await p.getByRole("menuitemradio", { name: "Success" }).click();
+  await group("success").getByLabel("ID").waitFor();
+  assert.equal(
+    await group("success").getByLabel("Text", { exact: true }).inputValue(),
+    "Details",
+  );
+  await p.getByText("No issues", { exact: true }).waitFor();
   await check("Hello");
   await p.setViewportSize({ width: 1440, height: 800 });
   await p.click("#code");
@@ -424,6 +474,139 @@ try {
   );
   console.log(
     "Empty groups, cross-level moves, mobile destinations and emoji insertion OK",
+  );
+
+  // Compile and runtime diagnostics should preserve valid siblings and offsets.
+  await edit(
+    "source",
+    'message Status() { text("OK 😁") container { text("") text("") text("valid") } action_row {} }',
+  );
+  await check("valid");
+  await p.click("#design");
+  await group("text").locator(".block-error").nth(1).waitFor();
+  assert.equal(await visual.locator(".block-error").count(), 3);
+  const containerFold = group("container").locator(".fold");
+  await containerFold.click();
+  await group("container").getByText("2 errors in child blocks").waitFor();
+  await group("message").locator(".fold").first().click();
+  await visual.getByText("3 errors in child blocks").waitFor();
+  await group("message").locator(".fold").first().click();
+  await containerFold.click();
+  await group("container").locator("textarea").first().fill("Fixed");
+  await check("Fixed");
+  assert.equal(await group("container").locator(".block-error").count(), 1);
+  await group("container").locator("textarea").nth(1).fill("Fixed too");
+  await check("Fixed too");
+  await addBlock("action_row", "Menu button");
+  await group("overflow_menu").locator(".empty-group").waitFor();
+  assert.equal(
+    await group("overflow_menu").locator(".button-style").count(),
+    0,
+  );
+  await addBlock("overflow_menu", "Group");
+  await group("group").locator(".empty-group").waitFor();
+  await addBlock("group", "Action");
+  await group("menu_action_item").waitFor();
+  await p.getByText("No issues", { exact: true }).waitFor();
+  assert.equal(await visual.locator(".block-error").count(), 0);
+  await p.click("#code");
+
+  await edit(
+    "source",
+    'message Status(user_name: String = "Ada") { text("Hello $user_name") }',
+  );
+  await check("Hello Ada");
+  await p.click("#design");
+  const addTemplate = async (label) => {
+    await visual
+      .getByRole("button", { name: "Add component", exact: true })
+      .click();
+    await p.getByRole("menuitem", { name: label, exact: true }).click();
+  };
+  const cta = visual.locator(".add-template button");
+  const bottomGap = () =>
+    visual.evaluate(
+      (v) =>
+        v.getBoundingClientRect().bottom -
+        v.querySelector(".add-template button").getBoundingClientRect().bottom,
+    );
+  await cta.waitFor();
+  assert((await bottomGap()) >= 0 && (await bottomGap()) < 32);
+  const vars = group("message").locator(".variable");
+  await visual.getByRole("button", { name: "Variables", exact: true }).click();
+  assert(await vars.isHidden());
+  await visual.getByRole("button", { name: "Variables", exact: true }).click();
+  await vars.getByTitle("Remove variable").click();
+  await vars.getByText("Still used in this template.").waitFor();
+  const varName = vars.locator(".var-name").first();
+  await varName.fill("newName");
+  await vars.getByText(/snake_case/).waitFor();
+  await varName.fill("container");
+  await vars.getByText(/Reserved/).waitFor();
+  await varName.fill("first_name");
+  await varName.press("Enter");
+  await p.waitForFunction(
+    () =>
+      document.querySelector("#visual textarea").value === "Hello $first_name",
+  );
+  await check("Hello Ada");
+  await visual.getByTitle("Add variable").click();
+  const row = vars.last();
+  await row.locator(".var-name").fill("first_name");
+  await row.getByText(/already in use/).waitFor();
+  await row.locator(".var-name").fill("score");
+  await row.getByLabel("Data type").selectOption("Int");
+  await row.locator(".var-default").fill("three");
+  await row.getByText("Invalid default for Int").waitFor();
+  await row.locator(".var-default").fill("3");
+  await row.getByTitle("Save variable").click();
+  await row.getByTitle("Remove variable").waitFor();
+  await field.fill("Hello $first_name, score $score");
+  await check("Hello Ada, score 3");
+  await addTemplate("Modal");
+  await group("modal").locator(".empty-group").waitFor();
+  assert.equal(await group("modal").locator(".variable").count(), 0);
+  await group("modal").getByTitle("Add variable").click();
+  const modalVar = group("modal").locator(".variable");
+  await modalVar.locator(".var-name").fill("kind");
+  await modalVar.getByLabel("Data type").selectOption("ChannelType");
+  await modalVar.getByLabel("kind").selectOption("VOICE");
+  await modalVar.getByTitle("Save variable").click();
+  await modalVar.getByTitle("Remove variable").waitFor();
+  await addBlock("modal", "Text");
+  await check("New text");
+  await group("modal").locator("textarea").fill("");
+  await group("modal").locator(".block-error").waitFor();
+  await group("modal").locator(".fold").click();
+  await group("modal").getByText("1 error in child blocks").waitFor();
+  await addTemplate("Message");
+  await group("message").last().locator(".empty-group").waitFor();
+  await group("message").last().locator(".block-error").waitFor();
+  await group("modal").getByText("1 error in child blocks").waitFor();
+  await field.focus();
+  await check("Hello Ada, score 3");
+  await group("modal").getByText("1 error in child blocks").waitFor();
+  await p.setViewportSize({ width: 375, height: 812 });
+  await visual.evaluate((v) => (v.scrollTop = 0));
+  assert((await bottomGap()) < 0);
+  await visual.evaluate((v) => (v.scrollTop = v.scrollHeight));
+  assert((await bottomGap()) >= 0 && (await bottomGap()) < 32);
+  await p.setViewportSize({ width: 1440, height: 800 });
+  await p.click("#code");
+  const templates = (await download("dc", "LevelUp")).toString();
+  assert(
+    templates.includes(
+      'message Status(first_name: String = "Ada", score: Int = 3)',
+    ),
+  );
+  assert(
+    templates.includes(
+      'modal Modal(title="Modal", custom_id="modal", kind: ChannelType = VOICE)',
+    ),
+  );
+  assert(templates.includes("message Message() {\n}"));
+  console.log(
+    "Partial previews, error counts, menu buttons, variables and template creation OK",
   );
 
   await p.mouse.move(720, 350);

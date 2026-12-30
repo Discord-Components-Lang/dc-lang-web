@@ -65,11 +65,17 @@ const source = editor("source", schedule, $("cursor"), ask);
 const visual = mountVisual(
   $("visual"),
   source,
-  (text) => module && ask(text, "ranges"),
+  (text) => module && ask(text, "outline"),
   t,
   (from, to) => {
     mode(false);
     if (from != null) source.reveal(from, to);
+  },
+  (name) => {
+    if (selected === name) return;
+    selected = name;
+    dirty = true;
+    render();
   },
 );
 function updateHistory() {
@@ -150,7 +156,8 @@ const actions = mountActions(
   (rows) => {
     source.catalog(rows);
     preview.catalog(rows);
-    if (answer?.output) preview.render(JSON.parse(answer.output), t);
+    if (answer?.output || answer?.partial)
+      preview.render(JSON.parse(answer.output ?? answer.partial), t);
   },
 );
 function locale() {
@@ -280,7 +287,8 @@ $("target").onchange = () => {
 for (const id of ["desktop", "mobile"])
   $(id).onclick = () => {
     $("preview").classList.toggle("narrow", id === "mobile");
-    if (answer?.output) preview.render(JSON.parse(answer.output), t);
+    if (answer?.output || answer?.partial)
+      preview.render(JSON.parse(answer.output ?? answer.partial), t);
     for (const b of ["desktop", "mobile"])
       $(b).setAttribute("aria-pressed", id === b);
   };
@@ -411,6 +419,7 @@ function render() {
 }
 function display(r) {
   answer = r;
+  visual.report(r.issues);
   if (r.names) {
     $("target").replaceChildren(...r.names.map((n) => new Option(n)));
     $("target").value = r.name;
@@ -449,7 +458,13 @@ function display(r) {
   );
   check.title = msg || "";
   actions(t, !!r.output);
-  if (r.output) preview.render(JSON.parse(r.output), t);
+  if (r.output || r.partial)
+    preview.render(JSON.parse(r.output ?? r.partial), t);
+  else if (!$("visual").hidden && r.previewError)
+    preview.error(
+      draftHint(r.previewError, t) || r.previewError,
+      check.onclick,
+    );
   else preview.error(msg, check.onclick);
 }
 locale();

@@ -1,4 +1,5 @@
 import * as React from "react";
+import { Parameters } from "./parameters.jsx";
 import { createRoot } from "react-dom/client";
 import {
   ChevronDown,
@@ -22,6 +23,7 @@ import {
   reorder,
   accepts,
   transfer,
+  changeButton,
 } from "./blocks";
 import schema from "../../dc-lang-rust/crates/core/schema.json";
 import "./visual.css";
@@ -29,11 +31,12 @@ import "./visual.css";
 const { components, buttons, inputs } = schema;
 const names = {
   message: "Message|Сообщение",
-  modal: "Form|Форма",
+  modal: "Modal|Модальное окно",
   container: "Container|Контейнер",
   text: "Text|Текст",
   separator: "Divider|Разделитель",
   action_row: "Action row|Кнопки и меню",
+  button: "Button|Кнопка",
   primary: "Primary|Основная",
   secondary: "Secondary|Вторичная",
   success: "Success|Успех",
@@ -61,7 +64,7 @@ const names = {
   color_picker: "Color picker|Выбор цвета",
   collapsible: "Accordion|Раскрывающийся список",
   item: "Item|Пункт",
-  overflow_menu: "Menu|Меню",
+  overflow_menu: "Menu button|Кнопка-Меню",
   group: "Group|Группа",
   menu_action_item: "Action|Действие",
 };
@@ -79,18 +82,20 @@ export function draftHint(error, t) {
       t(names[name]) +
       t("” to see the preview.|», чтобы увидеть превью.")
     );
+  if (error.endsWith("duplicate custom_id"))
+    return t("Use a unique ID for this block.|Укажите уникальный ID блока.");
+  if (error.endsWith("invalid link"))
+    return t("Check the link URL.|Проверьте адрес ссылки.");
+  const length = error.match(/: (\w+) requires 1\.\.=([0-9]+) characters$/);
+  if (length && Object.hasOwn(labels, length[1]))
+    return t(
+      `Enter 1–${length[2]} characters for “${t(labels[length[1]])}”.|Введите от 1 до ${length[2]} символов в поле «${t(labels[length[1]])}».`,
+    );
   if (error.endsWith("section: missing accessory"))
     return t(
       "Add a button, menu or thumbnail to the section.|Добавьте в секцию кнопку, меню или миниатюру.",
     );
 }
-const buttonNames = {
-  primary: "Primary button|Основная кнопка",
-  secondary: "Secondary button|Вторичная кнопка",
-  success: "Success button|Кнопка подтверждения",
-  danger: "Danger button|Кнопка опасного действия",
-  link: "Link button|Кнопка-ссылка",
-};
 const labels = {
   title: "Title|Название",
   content: names.text,
@@ -129,7 +134,39 @@ function stringValue(raw) {
   }
 }
 const colorLiteral = /^hex\("#[\da-f]{6}"\)$/i;
-const styles = buttons.filter((b) => !["link", "premium"].includes(b));
+const styles = buttons.filter((b) => b !== "premium");
+function ButtonStyle({ node, t, change }) {
+  const label = t("Button type|Тип кнопки");
+  function style(name) {
+    return (
+      <>
+        <span className="button-line" data-style={name} aria-hidden="true" />
+        {t(names[name])}
+      </>
+    );
+  }
+  return (
+    <Menu.Root modal={false}>
+      <Menu.Trigger className="button-style" aria-label={label} title={label}>
+        {style(node.name)}
+        <Icon paths={ChevronDown} />
+      </Menu.Trigger>
+      <DropdownMenuContent
+        className="block-menu"
+        align="start"
+        collisionPadding={8}
+      >
+        <Menu.RadioGroup value={node.name} onValueChange={change}>
+          {styles.map((v) => (
+            <Menu.RadioItem key={v} value={v} data-slot="dropdown-menu-item">
+              {style(v)}
+            </Menu.RadioItem>
+          ))}
+        </Menu.RadioGroup>
+      </DropdownMenuContent>
+    </Menu.Root>
+  );
+}
 
 function ColorField({ token, commit, t }) {
   const value = token.value.slice(1, -1);
@@ -195,9 +232,26 @@ function Command({ icon, title, disabled, onSelect }) {
   );
 }
 
+function childErrors(n, t) {
+  const end = n % 100;
+  const word =
+    end >= 11 && end <= 14
+      ? "ошибок"
+      : n % 10 === 1
+        ? "ошибка"
+        : [2, 3, 4].includes(n % 10)
+          ? "ошибки"
+          : "ошибок";
+  return t(
+    `${n} error${n === 1 ? "" : "s"} in child blocks|Есть ${n} ${word} в дочерних элементах`,
+  );
+}
+
 function Builder({
   source,
   model,
+  issues,
+  choose,
   t,
   refresh,
   openCode,
@@ -216,7 +270,7 @@ function Builder({
     if (!row) return;
     const target =
       (select && row.querySelector("textarea,input:not([type])")) ||
-      row.querySelector("select,.component-more,.fold");
+      row.querySelector("select,.button-style,.component-more,.fold");
     target?.focus({ preventScroll: true });
     if (select) target?.select?.();
     (target || row).scrollIntoView({ block: "nearest" });
@@ -271,21 +325,16 @@ function Builder({
         ? "url"
         : name === "premium"
           ? "sku_id"
-          : components[context].fields[index] || first.value;
+          : components[context]?.fields[index] || first.value;
     const raw = last.value;
     const value = valueOf(spec);
-    const parameter =
-      name === "message" ||
-      (name === "modal" && !["title", "custom_id"].includes(key));
-    const label = parameter
-      ? key
-      : t(
-          context === "button" && key === "title"
-            ? names.text
-            : Object.hasOwn(labels, key)
-              ? labels[key]
-              : key,
-        );
+    const label = t(
+      context === "button" && key === "title"
+        ? names.text
+        : Object.hasOwn(labels, key)
+          ? labels[key]
+          : key,
+    );
     let control = (
       <button
         type="button"
@@ -497,24 +546,38 @@ function Builder({
   function block(node, index, siblings) {
     const { name, children, first, logic } = node;
     const template = siblings === roots;
-    const title = logic ? node.title : t(names[name] ?? name);
-    const options = childOptions(node);
-    const variants = styles.includes(name)
-      ? styles
-      : inputs.includes(name)
-        ? inputs
-        : null;
+    const title = logic
+      ? node.title
+      : t(Object.hasOwn(names, name) ? names[name] : name);
+    const error = issues[first.from];
+    const nested = Object.keys(issues).filter(
+      (offset) => Number(offset) > first.from && Number(offset) < node.last.to,
+    ).length;
+    const options = [
+      ...new Set(
+        childOptions(node).map((o) => (styles.includes(o) ? "button" : o)),
+      ),
+    ];
+    const variants = inputs.includes(name) ? inputs : null;
+    const isButton = styles.includes(name);
+    function switchButton(next) {
+      if (next !== name) replace(changeButton(source.text, node, next));
+    }
     const movable = !template && !logic;
     const up = movable && index > 0 && !siblings[index - 1].logic;
     const down =
       movable && index + 1 < siblings.length && !siblings[index + 1].logic;
     const collapsed = closed.has(first);
-    const fields = node.fields?.length ? (
+    const visibleFields = template
+      ? node.fields.filter((f) => f.header)
+      : node.fields;
+    const fields = visibleFields?.length ? (
       <div className="block-fields">
-        {node.fields.map((f, i) => field(node, f, i))}
+        {visibleFields.map((f, i) => field(node, f, i))}
       </div>
     ) : null;
     const inlineColor =
+      !error &&
       name === "container" &&
       node.fields.length === 1 &&
       node.fields[0].first.value === "color" &&
@@ -535,6 +598,7 @@ function Builder({
         ref={focus === first.from ? active : null}
         data-marker={marker?.target === node ? marker.where : undefined}
         data-kind={name}
+        onFocusCapture={template ? () => choose(node.title) : undefined}
       >
         <div
           className={"component-line" + (children ? " group-line" : "")}
@@ -593,11 +657,19 @@ function Builder({
               ))}
             </select>
           ) : (
-            name !== "text" && (
+            !isButton &&
+            (name !== "text" || error || !fields) && (
               <span className="leaf-name" title={name}>
                 {title}
               </span>
             )
+          )}
+          {isButton && <ButtonStyle node={node} t={t} change={switchButton} />}
+          {(error || (collapsed && nested > 0)) && (
+            <span className="block-error" role="alert">
+              {error && (draftHint(error, t) || error)}
+              {collapsed && nested > 0 && <span>{childErrors(nested, t)}</span>}
+            </span>
           )}
           {(!children || (inlineColor && !collapsed)) && fields}
           {children && <div className="spacer" />}
@@ -609,9 +681,18 @@ function Builder({
               {options.map((o) => (
                 <Command
                   key={o}
-                  title={t(buttonNames[o] ?? names[o] ?? o)}
+                  title={t(names[o] ?? o)}
                   onSelect={() =>
-                    replace(addition(source.text, node, o, t), node, true)
+                    replace(
+                      addition(
+                        source.text,
+                        node,
+                        o === "button" ? "primary" : o,
+                        t,
+                      ),
+                      node,
+                      true,
+                    )
                   }
                 />
               ))}
@@ -662,6 +743,9 @@ function Builder({
         {children && !collapsed && (
           <div className="component-body">
             {!inlineColor && fields}
+            {template && (
+              <Parameters {...{ node, model, t, source, edit, replace }} />
+            )}
             {children.map(block)}
             {!children.length && (
               <div className="empty-group" {...dropZone(node, true)}>
@@ -683,14 +767,68 @@ function Builder({
       </div>
     );
   }
-  return roots.map(block);
+  function addTemplate(kind) {
+    const base = kind === "message" ? "Message" : "Modal";
+    let name = base;
+    for (let i = 2; roots.some((r) => r.title === name); i++) name = base + i;
+    const from = source.text.length;
+    const prefix = from ? "\n\n" : "";
+    const header =
+      kind === "modal"
+        ? 'title="' +
+          t("Modal|Модальное окно") +
+          '", custom_id="' +
+          name.toLowerCase() +
+          '"'
+        : "";
+    const insert = prefix + kind + " " + name + "(" + header + ") {\n}";
+    replace({ from, to: from, insert, focus: from + prefix.length });
+    choose(name);
+  }
+  return (
+    <div className="visual-tree">
+      {roots.map(block)}
+      <div className="add-template">
+        <Menu.Root modal={false}>
+          <Menu.Trigger asChild>
+            <Button variant="outline">
+              <Icon paths={Plus} />
+              {t("Add component|Добавить компонент")}
+            </Button>
+          </Menu.Trigger>
+          <DropdownMenuContent
+            className="block-menu"
+            align="start"
+            side="top"
+            collisionPadding={8}
+          >
+            {["message", "modal"].map((kind) => (
+              <Command
+                key={kind}
+                title={t(names[kind])}
+                onSelect={() => addTemplate(kind)}
+              />
+            ))}
+          </DropdownMenuContent>
+        </Menu.Root>
+      </div>
+    </div>
+  );
 }
 
-export function mountVisual(element, source, getRanges, t, openCode) {
+export function mountVisual(element, source, getRanges, t, openCode, choose) {
   const root = createRoot(element);
-  let generation = 0;
-  return async function refresh({ folded, focus, select } = {}) {
+  let generation = 0,
+    issues = {},
+    draw;
+  refresh.report = (next) => {
+    issues = next || {};
+    draw?.();
+  };
+  return refresh;
+  async function refresh({ folded, focus, select } = {}) {
     const key = ++generation;
+    draw = null;
     if (element.hidden) {
       root.render(null);
       return;
@@ -710,50 +848,46 @@ export function mountVisual(element, source, getRanges, t, openCode) {
     }
     let model;
     try {
-      if (Array.isArray(ranges)) model = outline(text, ranges);
+      if (Array.isArray(ranges?.ranges)) {
+        model = outline(text, ranges.ranges);
+        model.types = ranges.types;
+      }
     } catch {
       // Invalid or unsupported syntax stays untouched in the code editor.
     }
     element.inert = false;
-    root.render(
-      model?.roots.length ? (
-        <Builder
-          key={key}
-          {...{
-            source,
-            model,
-            select,
-            t,
-            refresh,
-            openCode,
-            folded,
-            focus,
-          }}
-        />
-      ) : (
-        <div className="visual-empty">
-          {!text.trim() ? (
-            <Button
-              onClick={() => {
-                source.replace(0, 0, "message Main() {\n}");
-                refresh({ focus: 0 });
-              }}
-            >
-              <Icon paths={Plus} />
-              {t("Create message|Создать сообщение")}
+    draw = () =>
+      root.render(
+        model &&
+          (model.roots.length ||
+            !model.tokens.length ||
+            ["struct", "const"].includes(model.tokens[0].value)) ? (
+          <Builder
+            key={key}
+            {...{
+              source,
+              model,
+              issues,
+              choose,
+              select,
+              t,
+              refresh,
+              openCode,
+              folded,
+              focus,
+            }}
+          />
+        ) : (
+          <div className="visual-empty">
+            <p>
+              {t("Couldn’t read this template.|Не удалось разобрать шаблон.")}
+            </p>
+            <Button variant="outline" onClick={() => openCode()}>
+              {t("Open code|Открыть код")}
             </Button>
-          ) : (
-            <>
-              <p>
-                {t("Couldn’t read this template.|Не удалось разобрать шаблон.")}
-              </p>
-              <Button variant="outline" onClick={() => openCode()}>
-                {t("Open code|Открыть код")}
-              </Button>
-            </>
-          )}
-        </div>
-      ),
-    );
-  };
+          </div>
+        ),
+      );
+    draw();
+  }
 }

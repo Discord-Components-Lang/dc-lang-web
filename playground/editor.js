@@ -216,6 +216,20 @@ export function editor(id, change, cursor, ask) {
     focus() {
       view.focus();
     },
+    async references(offset) {
+      const doc = view.state.doc;
+      const line = doc.lineAt(offset);
+      const refs = await ask(doc.toString(), "references", {
+        line: line.number - 1,
+        character: offset - line.from,
+      });
+      if (!Array.isArray(refs) || doc !== view.state.doc) return null;
+      const at = (p) => doc.line(p.line + 1).from + p.character;
+      return refs.map(({ range }) => ({
+        from: at(range.start),
+        to: at(range.end),
+      }));
+    },
     slice(from, to) {
       return view.state.doc.sliceString(from, to);
     },

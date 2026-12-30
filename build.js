@@ -65,6 +65,12 @@ if (discord) {
       .replace("img-src 'self'", "img-src 'self' https://cdn.discordapp.com"),
   );
 }
+const worker = await build({
+  entryPoints: ["playground/worker.js"],
+  bundle: true,
+  minify: true,
+  write: false,
+});
 await build({
   entryPoints: ["playground/app.js"],
   bundle: true,
@@ -85,7 +91,7 @@ await build({
       read("../dc-lang-rust/crates/core/src/discord-emoji.tsv"),
     ),
     PREVIEW_CSS: JSON.stringify(read("playground/discord/preview.css")),
-    WORKER: JSON.stringify(read("playground/worker.js")),
+    WORKER: JSON.stringify(worker.outputFiles[0].text),
     SHARED: JSON.stringify(samples),
   },
 });

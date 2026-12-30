@@ -56,7 +56,9 @@ function insertionTarget(source) {
   if (source.focused) return source;
   const field = document.activeElement;
   if (
-    !field?.matches("#visual textarea, #visual .block-field input:not([type])")
+    !field?.matches(
+      "#visual textarea, #visual .block-field input:not([type]), #visual .var-default",
+    )
   )
     return null;
   let start = field.selectionStart,
