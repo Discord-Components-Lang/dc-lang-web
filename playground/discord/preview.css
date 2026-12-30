@@ -826,7 +826,7 @@ pre {
 .dropdown.actions {
   width: max-content;
   max-width: min(320px, 100% - 16px);
-  min-width: min(128px, 100% - 16px);
+  min-width: min(200px, 100% - 16px);
   border-radius: 8px;
   padding: 8px;
 }
@@ -836,9 +836,9 @@ pre {
   padding-top: 4px;
 }
 .actions .groupLabel {
-  padding: 8px;
+  padding: 5px 8px 3px;
   color: var(--sub);
-  font-size: 14px;
+  font-size: 12px;
   line-height: 20px;
   font-weight: 600;
 }
@@ -850,7 +850,14 @@ pre {
   padding: 8px;
   line-height: 18px;
   min-height: 36px;
-  border-radius: 3px;
+  border-radius: 6px;
+}
+.dropdown.actions button:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: -2px;
+}
+.dropdown.actions .danger:is(:hover:enabled, :focus-visible) {
+  background: color-mix(in srgb, var(--warning) 14%, transparent);
 }
 .dropdown.actions .sub {
   display: block;

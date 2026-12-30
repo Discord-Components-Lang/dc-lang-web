@@ -130,7 +130,12 @@ function snippet(name, text, t) {
     item: 'item("' + t("Details|Подробнее") + '")',
     group: 'group("' + t("Menu|Меню") + '")',
     option: 'option("' + t("Option|Вариант") + '", ' + id + ")",
-    menu_action_item: "menu_action_item(" + label + ", " + id + ")",
+    menu_action_item:
+      'menu_action_item("' +
+      t("Menu item|Пункт меню") +
+      '", ' +
+      freshId("action", text) +
+      ")",
   };
   const { children, fields } = components[kind(name)];
   if (buttons.includes(name) && name !== "link")
@@ -350,4 +355,37 @@ export function changeButton(text, node, next) {
     change.insert += link ? '"https://example.com"' : freshId(next, text);
   }
   return change;
+}
+
+// Menu actions store the style in an argument. Keep other arguments (including
+// expressions and comments) in place, even when URL precedes style or vice versa.
+export function changeMenuStyle(text, node, next) {
+  const style = node.fields.find((f) => f.first.value === "style");
+  const dest = node.fields.find((f, i) =>
+    f.eq ? ["url", "custom_id"].includes(f.first.value) : i === 1,
+  );
+  if (!dest) return;
+  const from = node.first.from,
+    to = node.last.to;
+  const changes = [];
+  if (style) {
+    changes.push([style.last.from, style.last.to, next.toUpperCase()]);
+  } else {
+    const end = node.fields.at(-1).last.to;
+    changes.push([end, end, ", style=" + next.toUpperCase()]);
+  }
+  const link = next === "link";
+  if (link !== !!(dest.eq && dest.first.value === "url")) {
+    changes.push([
+      dest.first.from,
+      dest.last.to,
+      link
+        ? 'url="https://example.com"'
+        : "custom_id=" + freshId("action", text),
+    ]);
+  }
+  let insert = text.slice(from, to);
+  for (const [a, b, value] of changes.sort((a, b) => b[0] - a[0]))
+    insert = insert.slice(0, a - from) + value + insert.slice(b - from);
+  return { from, to, insert, focus: from };
 }

@@ -75,17 +75,6 @@
 .component-body {
   margin-left: var(--indent);
 }
-.component-body:has(> .component) {
-  position: relative;
-}
-.component-body:has(> .component)::before {
-  content: "";
-  position: absolute;
-  left: calc(-1 * var(--indent) + 10px);
-  top: 0;
-  bottom: 12px;
-  border-left: 1px solid #ffffff27;
-}
 .component-line:is(:hover, :focus-within, :has([data-state="open"])) {
   background: #ffffff06;
 }
@@ -401,9 +390,6 @@
   .component-line .grip {
     width: 16px;
   }
-  .component-body:has(> .component)::before {
-    left: calc(-1 * var(--indent) + 8px);
-  }
   .component-line .component-add {
     width: var(--action);
     padding: 0;
@@ -452,9 +438,6 @@
   }
   #mode button {
     padding: 6px;
-  }
-  .component-body::before {
-    display: none;
   }
   .component-line .grip {
     display: none;
@@ -635,5 +618,146 @@
     max-width: none;
     flex-basis: 100%;
     padding-left: 8px;
+  }
+}
+
+/* Menu groups share one list surface. Keep titles aligned with the action rows. */
+.component[data-kind="overflow_menu"] > .component-body {
+  margin: 0 4px 4px var(--indent);
+  background: var(--base);
+  border-radius: 7px;
+  padding: 2px 6px;
+}
+.component[data-kind="group"] {
+  margin: 0;
+  background: transparent;
+  padding: 0 0 4px;
+  border-radius: 0;
+}
+.component[data-kind="group"] + [data-kind="group"] {
+  border-top: 1px solid var(--line);
+}
+[data-kind="group"] > .component-body {
+  margin-left: 0;
+  padding-left: var(--indent);
+}
+[data-kind="group"] > .group-line {
+  margin-top: 0;
+  padding: 3px 0;
+}
+[data-kind="group"] > .group-line .fold {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+[data-kind="group"] > .group-line .block-fields {
+  flex: 1;
+  margin: 0;
+  order: 0;
+}
+[data-kind="group"] > .group-line .block-field {
+  flex: 1;
+}
+[data-kind="group"] > .group-line .block-field > span {
+  position: absolute;
+  clip-path: inset(50%);
+}
+[data-kind="group"] > .group-line .block-field input:not([type]) {
+  padding: 4px 6px;
+  margin-left: -10px;
+  font-weight: 600;
+  color: var(--muted);
+  font-size: 13px;
+  background: transparent;
+  border-color: transparent;
+}
+[data-kind="group"]
+  > .group-line
+  .block-field
+  input:not([type]):is(:hover, :focus) {
+  border-color: #505158;
+  color: white;
+  background: var(--card);
+}
+[data-kind="menu_action_item"] > .component-line {
+  min-height: 36px;
+  flex-wrap: wrap;
+  padding: 2px 0;
+}
+.menu-entry {
+  flex: 1;
+  min-width: 0;
+  justify-content: flex-start;
+  text-align: left;
+  min-height: 32px;
+  padding: 5px 2px;
+  color: #eeeef1;
+}
+.menu-entry :is(svg, code, small) {
+  color: var(--muted);
+}
+.menu-entry[data-style="danger"] .entry-copy > span {
+  color: #ff979f;
+}
+.menu-entry[data-style="link"] > svg:last-child {
+  color: #93bcff;
+}
+.menu-entry[data-muted="true"] .entry-copy {
+  color: var(--muted);
+}
+.entry-copy {
+  min-width: 0;
+  flex: 1;
+  line-height: 1.4;
+}
+.entry-copy > *,
+.menu-entry code,
+.entry-emoji {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.entry-emoji {
+  max-width: 20%;
+}
+.entry-copy small {
+  font-size: 12px;
+  font-weight: 400;
+  margin-top: 2px;
+}
+.menu-entry code {
+  max-width: 35%;
+  font: 12px/18px var(--mono);
+}
+.entry-editor {
+  display: flex;
+  gap: 8px;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  order: 2;
+  padding: 2px 6px 10px var(--indent);
+}
+.entry-editor .block-fields {
+  flex: 1 1 300px;
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+  gap: 8px;
+}
+.entry-editor
+  .block-fields:has(span[title="url"])
+  .block-field:has(span[title="title"]),
+.entry-editor .block-field:has(span[title="url"], span[title="description"]) {
+  grid-column: 1/-1;
+}
+@container (width < 560px) {
+  .component[data-kind="overflow_menu"] > .component-body {
+    margin: 0 0 4px;
+  }
+  .entry-editor {
+    padding-left: 6px;
+  }
+  .menu-entry code {
+    max-width: 31%;
   }
 }

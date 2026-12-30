@@ -2,6 +2,8 @@ import * as React from "react";
 import { Parameters } from "./parameters.jsx";
 import { createRoot } from "react-dom/client";
 import {
+  ArrowUpRight,
+  Ban,
   ChevronDown,
   ChevronUp,
   ChevronRight,
@@ -24,6 +26,7 @@ import {
   accepts,
   transfer,
   changeButton,
+  changeMenuStyle,
 } from "./blocks";
 import schema from "../../dc-lang-rust/crates/core/schema.json";
 import "./visual.css";
@@ -37,6 +40,7 @@ const names = {
   separator: "Divider|Разделитель",
   action_row: "Action row|Кнопки и меню",
   button: "Button|Кнопка",
+  default: "Default|Обычная",
   primary: "Primary|Основная",
   secondary: "Secondary|Вторичная",
   success: "Success|Успех",
@@ -66,7 +70,7 @@ const names = {
   item: "Item|Пункт",
   overflow_menu: "Menu button|Кнопка-Меню",
   group: "Group|Группа",
-  menu_action_item: "Action|Действие",
+  menu_action_item: "Menu item|Пункт меню",
 };
 // An empty group is an editable draft. Keep the compiler diagnostic in Code.
 export function draftHint(error, t) {
@@ -135,8 +139,11 @@ function stringValue(raw) {
 }
 const colorLiteral = /^hex\("#[\da-f]{6}"\)$/i;
 const styles = buttons.filter((b) => b !== "premium");
-function ButtonStyle({ node, t, change }) {
-  const label = t("Button type|Тип кнопки");
+function ButtonStyle({ value, t, change, choices = styles }) {
+  const label =
+    choices === styles
+      ? t("Button type|Тип кнопки")
+      : t("Item style|Стиль пункта");
   function style(name) {
     return (
       <>
@@ -148,7 +155,7 @@ function ButtonStyle({ node, t, change }) {
   return (
     <Menu.Root modal={false}>
       <Menu.Trigger className="button-style" aria-label={label} title={label}>
-        {style(node.name)}
+        {style(value)}
         <Icon paths={ChevronDown} />
       </Menu.Trigger>
       <DropdownMenuContent
@@ -156,8 +163,8 @@ function ButtonStyle({ node, t, change }) {
         align="start"
         collisionPadding={8}
       >
-        <Menu.RadioGroup value={node.name} onValueChange={change}>
-          {styles.map((v) => (
+        <Menu.RadioGroup value={value} onValueChange={change}>
+          {choices.map((v) => (
             <Menu.RadioItem key={v} value={v} data-slot="dropdown-menu-item">
               {style(v)}
             </Menu.RadioItem>
@@ -165,6 +172,79 @@ function ButtonStyle({ node, t, change }) {
         </Menu.RadioGroup>
       </DropdownMenuContent>
     </Menu.Root>
+  );
+}
+
+const menuStyles = ["default", "danger", "link"];
+function MenuEntry({ node, t, valueOf, field, expanded, change }) {
+  const [open, setOpen] = React.useState(expanded);
+  const values = Object.fromEntries(
+    node.fields.map((f, i) => {
+      const raw = valueOf(f);
+      return [
+        f.eq ? f.first.value : components.menu_action_item.fields[i],
+        stringValue(raw) ?? raw,
+      ];
+    }),
+  );
+  const style = (values.style || "DEFAULT").toLowerCase();
+  const editable =
+    (!values.style || values.style === style.toUpperCase()) &&
+    menuStyles.includes(style) &&
+    (values.url != null || values.custom_id != null);
+  const target = values.url || values.custom_id;
+  const disabled = values.disabled === "true";
+  return (
+    <>
+      <button
+        className="menu-entry"
+        data-style={style}
+        data-muted={disabled}
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        <Icon paths={open ? ChevronDown : ChevronRight} />
+        {values.emoji && <span className="entry-emoji">{values.emoji}</span>}
+        <span className="entry-copy">
+          <span>{values.title || t(names.menu_action_item)}</span>
+          {values.description && <small>{values.description}</small>}
+        </span>
+        {disabled && (
+          <span
+            title={t(labels.disabled)}
+            aria-label={t(labels.disabled)}
+            role="img"
+          >
+            <Icon paths={Ban} />
+          </span>
+        )}
+        {target && (
+          <code title={target}>
+            {values.url ? target.replace(/^https?:\/\//, "") : target}
+          </code>
+        )}
+        {style === "link" && <Icon paths={ArrowUpRight} />}
+      </button>
+      {open && (
+        <div className="entry-editor">
+          {editable && (
+            <ButtonStyle
+              value={style}
+              choices={menuStyles}
+              t={t}
+              change={(next) => {
+                if (next !== style) change(next);
+              }}
+            />
+          )}
+          <div className="block-fields">
+            {node.fields.map((f, i) =>
+              editable && f.first.value === "style" ? null : field(node, f, i),
+            )}
+          </div>
+        </div>
+      )}
+    </>
   );
 }
 
@@ -560,6 +640,23 @@ function Builder({
     ];
     const variants = inputs.includes(name) ? inputs : null;
     const isButton = styles.includes(name);
+    const entry = name === "menu_action_item";
+    const group = name === "group";
+    const groupName =
+      group && node.fields.length && stringValue(valueOf(node.fields[0]));
+    const quickAdd =
+      name === "overflow_menu"
+        ? t("Add group|Добавить группу")
+        : group
+          ? t("Add menu item|Добавить пункт")
+          : null;
+    function add(o) {
+      replace(
+        addition(source.text, node, o === "button" ? "primary" : o, t),
+        node,
+        true,
+      );
+    }
     function switchButton(next) {
       if (next !== name) replace(changeButton(source.text, node, next));
     }
@@ -571,17 +668,19 @@ function Builder({
     const visibleFields = template
       ? node.fields.filter((f) => f.header)
       : node.fields;
-    const fields = visibleFields?.length ? (
-      <div className="block-fields">
-        {visibleFields.map((f, i) => field(node, f, i))}
-      </div>
-    ) : null;
-    const inlineColor =
-      !error &&
-      name === "container" &&
-      node.fields.length === 1 &&
-      node.fields[0].first.value === "color" &&
-      colorLiteral.test(valueOf(node.fields[0]));
+    const fields =
+      !entry && visibleFields?.length ? (
+        <div className="block-fields">
+          {visibleFields.map((f, i) => field(node, f, i))}
+        </div>
+      ) : null;
+    const inlineFields =
+      typeof groupName === "string" ||
+      (!error &&
+        name === "container" &&
+        node.fields.length === 1 &&
+        node.fields[0].first.value === "color" &&
+        colorLiteral.test(valueOf(node.fields[0])));
     const move = (start, end) =>
       replace(reorder(source.text, siblings, start, end));
     function toggle() {
@@ -631,11 +730,28 @@ function Builder({
               aria-expanded={!collapsed}
               onClick={toggle}
               title={logic ? title : name}
+              aria-label={
+                group ? title + (groupName ? " " + groupName : "") : undefined
+              }
             >
               <Icon paths={collapsed ? ChevronRight : ChevronDown} />
-              {logic ? <code>{title}</code> : <span>{title}</span>}
+              {logic ? (
+                <code>{title}</code>
+              ) : (
+                (!group || !inlineFields || collapsed) && (
+                  <span>{groupName || title}</span>
+                )
+              )}
               {template && <strong>{node.title}</strong>}
             </button>
+          ) : entry ? (
+            <MenuEntry
+              {...{ node, t, valueOf, field }}
+              expanded={focus === first.from}
+              change={(next) =>
+                replace(changeMenuStyle(source.text, node, next))
+              }
+            />
           ) : variants ? (
             <select
               aria-label={t("Style|Стиль")}
@@ -664,39 +780,42 @@ function Builder({
               </span>
             )
           )}
-          {isButton && <ButtonStyle node={node} t={t} change={switchButton} />}
+          {isButton && <ButtonStyle value={name} t={t} change={switchButton} />}
           {(error || (collapsed && nested > 0)) && (
             <span className="block-error" role="alert">
               {error && (draftHint(error, t) || error)}
               {collapsed && nested > 0 && <span>{childErrors(nested, t)}</span>}
             </span>
           )}
-          {(!children || (inlineColor && !collapsed)) && fields}
-          {children && <div className="spacer" />}
-          {options.length > 0 && (
-            <BlockMenu
-              title={t("Add to |Добавить в блок ") + title}
-              add={t("Add|Добавить")}
+          {(!children || (inlineFields && !collapsed)) && fields}
+          {children && !(group && inlineFields && !collapsed) && (
+            <div className="spacer" />
+          )}
+          {quickAdd && children ? (
+            <button
+              className="component-add"
+              aria-label={quickAdd}
+              title={quickAdd}
+              onClick={() => add(group ? "menu_action_item" : "group")}
             >
-              {options.map((o) => (
-                <Command
-                  key={o}
-                  title={t(names[o] ?? o)}
-                  onSelect={() =>
-                    replace(
-                      addition(
-                        source.text,
-                        node,
-                        o === "button" ? "primary" : o,
-                        t,
-                      ),
-                      node,
-                      true,
-                    )
-                  }
-                />
-              ))}
-            </BlockMenu>
+              <Icon paths={Plus} />
+              <span>{group ? t("Item|Пункт") : t(names.group)}</span>
+            </button>
+          ) : (
+            options.length > 0 && (
+              <BlockMenu
+                title={t("Add to |Добавить в блок ") + title}
+                add={t("Add|Добавить")}
+              >
+                {options.map((o) => (
+                  <Command
+                    key={o}
+                    title={t(names[o] ?? o)}
+                    onSelect={() => add(o)}
+                  />
+                ))}
+              </BlockMenu>
+            )
           )}
           {movable ? (
             <BlockMenu title={t("Actions for |Действия для блока ") + title}>
@@ -742,7 +861,7 @@ function Builder({
         {picker?.at === node && movePicker(picker)}
         {children && !collapsed && (
           <div className="component-body">
-            {!inlineColor && fields}
+            {!inlineFields && fields}
             {template && (
               <Parameters {...{ node, model, t, source, edit, replace }} />
             )}

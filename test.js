@@ -503,10 +503,38 @@ try {
     await group("overflow_menu").locator(".button-style").count(),
     0,
   );
-  await addBlock("overflow_menu", "Group");
+  await group("overflow_menu")
+    .getByRole("button", { name: "Add group", exact: true })
+    .click();
   await group("group").locator(".empty-group").waitFor();
-  await addBlock("group", "Action");
-  await group("menu_action_item").waitFor();
+  await group("group").getByLabel("Title").fill("My actions");
+  await group("group")
+    .getByRole("button", { name: "Add menu item", exact: true })
+    .click();
+  const entry = group("menu_action_item");
+  await entry.getByLabel("Title").fill("Open docs");
+  await entry.getByLabel("Item style").click();
+  assert.deepEqual(await p.getByRole("menuitemradio").allTextContents(), [
+    "Default",
+    "Danger",
+    "Link",
+  ]);
+  await p.getByRole("menuitemradio", { name: "Link" }).click();
+  await entry.getByLabel("URL").fill("https://example.com/docs");
+  await entry.locator(".menu-entry").click();
+  await entry.locator(".entry-editor").waitFor({ state: "detached" });
+  await entry.getByText("example.com/docs", { exact: true }).waitFor();
+  await p.getByText("No issues", { exact: true }).waitFor();
+  await p.locator("#preview .overflow").click();
+  await check("My actions");
+  await check("Open docs");
+  await p.keyboard.press("Escape");
+  await entry.locator(".menu-entry").click();
+  await entry.getByLabel("Item style").click();
+  await p.getByRole("menuitemradio", { name: "Danger" }).click();
+  await entry.getByLabel("ID").waitFor();
+  assert.equal(await entry.getByLabel("Title").inputValue(), "Open docs");
+  await entry.locator('.menu-entry[data-style="danger"]').waitFor();
   await p.getByText("No issues", { exact: true }).waitFor();
   assert.equal(await visual.locator(".block-error").count(), 0);
   await p.click("#code");
