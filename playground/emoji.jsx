@@ -12,7 +12,7 @@ import {
   Search,
   Server,
 } from "lucide";
-import { emojiSource } from "./discord/render";
+import { emojiSource, serverEmoji } from "./discord/render";
 import { Icon } from "./icon";
 
 // Discord's TSV is ordered by category. Match section boundaries by alias, not line number.
@@ -47,9 +47,27 @@ export function aliasImage(name) {
   const char = aliases.get(name);
   return char && emojiSource(char);
 }
+export function EmojiIcon({ value, custom }) {
+  const item = custom.find((item) => item.code === value) || serverEmoji(value);
+  const alias = value.match(/^:(\w+):$/);
+  const src = item?.url || (alias ? aliasImage(alias[1]) : emojiSource(value));
+  return src ? (
+    <img
+      alt={item ? ":" + item.name + ":" : value}
+      src={src}
+      referrerPolicy="no-referrer"
+    />
+  ) : (
+    <span>{value}</span>
+  );
+}
 function Art({ item }) {
   const url = item.url || emojiSource(item.char);
-  return url ? <img alt="" src={url} loading="lazy" /> : item.char;
+  return url ? (
+    <img alt="" src={url} loading="lazy" referrerPolicy="no-referrer" />
+  ) : (
+    item.char
+  );
 }
 // Capture the selection before the popover moves focus to its search box.
 function insertionTarget(source) {
@@ -75,7 +93,9 @@ function insertionTarget(source) {
     },
   };
 }
-export function EmojiPicker({ t, notice, custom = [], source }) {
+export function EmojiPicker({ t, notice, custom = [], source, value, onPick }) {
+  const [open, setOpen] = React.useState(false);
+  const label = t("Emoji|Эмодзи");
   const target = React.useRef(null);
   const [group, select] = React.useState(0);
   const [query, filter] = React.useState("");
@@ -90,20 +110,29 @@ export function EmojiPicker({ t, notice, custom = [], source }) {
     .toLowerCase()
     .replaceAll(":", "")
     .replaceAll(" ", "_");
-  const rows = [
-    ...custom.map((item) => ({
-      ...item,
-      group: 0,
-      search: item.name.toLowerCase(),
-    })),
-    ...(custom.length
-      ? emojis.map((item) => ({ ...item, group: item.group + 1 }))
-      : emojis),
-  ].filter((item) =>
-    term ? item.search.includes(term) : item.group === active,
-  );
+  const rows = !open
+    ? []
+    : [
+        ...custom.map((item) => ({
+          ...item,
+          group: 0,
+          search: item.name.toLowerCase(),
+        })),
+        ...(custom.length
+          ? emojis.map((item) => ({ ...item, group: item.group + 1 }))
+          : emojis),
+      ].filter((item) =>
+        term ? item.search.includes(term) : item.group === active,
+      );
+  const pasted = open && serverEmoji(query.trim());
+  if (pasted) rows.unshift(pasted);
   const selected = hover || rows[0];
-  async function copy(item) {
+  async function choose(item) {
+    if (onPick) {
+      setOpen(false);
+      onPick(item?.code || item?.char || "");
+      return;
+    }
     const text = item.code || (alias ? ":" + item.name + ":" : item.char);
     target.current?.insert(text);
     try {
@@ -115,24 +144,37 @@ export function EmojiPicker({ t, notice, custom = [], source }) {
   }
   return (
     <Popover.Root
+      open={open}
       onOpenChange={(open) => {
+        setOpen(open);
         if (open && custom.length) select(0);
         filter("");
         inspect(null);
       }}
     >
       <Popover.Trigger
-        id="emoji-trigger"
+        id={onPick ? undefined : "emoji-trigger"}
+        className={onPick ? "field-emoji" : undefined}
         onPointerDown={() => {
-          target.current = insertionTarget(source);
+          if (source) target.current = insertionTarget(source);
         }}
         onKeyDown={() => {
           target.current = null;
         }}
-        title={t("Emoji|Эмодзи")}
-        aria-label={t("Emoji|Эмодзи")}
+        title={
+          value
+            ? label + " · " + value
+            : onPick
+              ? t("Emoji (optional)|Эмодзи (необязательно)")
+              : label
+        }
+        aria-label={label}
       >
-        <Icon paths={Smile} />
+        {value ? (
+          <EmojiIcon value={value} custom={custom} />
+        ) : (
+          <Icon paths={Smile} />
+        )}
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Content
@@ -153,7 +195,13 @@ export function EmojiPicker({ t, notice, custom = [], source }) {
             <Icon paths={Search} />
             <input
               aria-label={t("Find emoji|Поиск эмодзи")}
-              placeholder={t("Find emoji|Поиск эмодзи")}
+              placeholder={
+                onPick
+                  ? t(
+                      "Search or paste a Discord emoji|Поиск или код эмодзи Discord",
+                    )
+                  : t("Find emoji|Поиск эмодзи")
+              }
               type="search"
               value={query}
               onChange={(e) => {
@@ -191,7 +239,7 @@ export function EmojiPicker({ t, notice, custom = [], source }) {
                   aria-label={":" + item.name + ":"}
                   onFocus={() => inspect(item)}
                   onMouseEnter={() => inspect(item)}
-                  onClick={() => copy(item)}
+                  onClick={() => choose(item)}
                 >
                   <Art item={item} />
                 </button>
@@ -205,7 +253,13 @@ export function EmojiPicker({ t, notice, custom = [], source }) {
                 <span>:{selected.name}:</span>
               </>
             )}
-            {selected?.code ? (
+            {onPick ? (
+              value && (
+                <button className="clear-emoji" onClick={() => choose(null)}>
+                  {t("Remove emoji|Убрать эмодзи")}
+                </button>
+              )
+            ) : selected?.code ? (
               <small>Discord</small>
             ) : (
               <select

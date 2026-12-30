@@ -73,7 +73,10 @@ export function outline(text, ranges) {
       } else {
         if (!Object.hasOwn(components, child.context))
           child.context = "unknown";
+        if (peek() === "(") child.open = tokens[i];
         child.fields = args();
+        if (child.open) child.close = tokens[i - 1];
+        child.fields.forEach((f, i) => (f.key = argumentKey(child, f, i)));
       }
       if (peek() === "{") block(child, depth + 1);
       child.last = tokens[i - 1];
@@ -110,6 +113,97 @@ export function outline(text, ranges) {
   return { roots, tokens, structures };
 }
 
+// Positional arguments depend on the alias, while named ones are unambiguous.
+function argumentKey(node, f, i) {
+  if (f.eq) return f.first.value;
+  if (node.name === "link" && i === 1) return "url";
+  if (node.name === "premium") return ["sku_id", "disabled"][i];
+  if (node.context === "text_input" && i === 1) return "placeholder";
+  return components[node.context]?.fields[i] ?? f.first.value;
+}
+
+// Keep live token references when an optional literal appears or disappears.
+// This lets the same input keep focus, selection and IME state while typing.
+export function setArgument(source, tokens, node, key, value) {
+  const fields = node.fields;
+  const field = fields.find((f) => f.key === key);
+  const previous =
+    fields[field ? fields.indexOf(field) - 1 : fields.length - 1];
+  function splice(from, to, insert, added = []) {
+    source.replace(from, to, insert);
+    const at = tokens.findIndex((tok) => tok.from >= from);
+    const end = tokens.findIndex((tok) => tok.from >= to);
+    const delta = insert.length - (to - from);
+    for (let i = end; i < tokens.length; i++) {
+      tokens[i].from += delta;
+      tokens[i].to += delta;
+    }
+    tokens.splice(at, end - at, ...added);
+  }
+  if (value == null) {
+    if (!field) return;
+    let from = field.first.from;
+    let to = (field.comma || field.last).to;
+    if (field.comma) {
+      // Keep comments between arguments.
+      while (source.slice(to, to + 1) === " ") to++;
+    } else if (previous?.comma) {
+      if (!source.slice(previous.comma.to, from).trim()) {
+        from = previous.comma.from;
+        previous.comma = null;
+      }
+    }
+    // When only an emoji remains, the second positional argument would
+    // otherwise become the title. Make its original role explicit.
+    const next = fields[fields.indexOf(field) + 1];
+    if (next && !next.eq && !field.eq) {
+      const gap = source.slice(to, next.first.from);
+      const start = from + gap.length;
+      const end = start + next.key.length;
+      const first = { from: start, to: end, value: next.key };
+      next.eq = { from: end, to: end + 1, value: "=" };
+      splice(from, next.first.from, gap + next.key + "=", [first, next.eq]);
+      next.first = first;
+    } else {
+      splice(from, to, "");
+    }
+    fields.splice(fields.indexOf(field), 1);
+    return;
+  }
+  if (field) {
+    const { last } = field;
+    if (last.value === value) return;
+    const next = { from: last.from, to: last.from + value.length, value };
+    splice(last.from, last.to, value, [next]);
+    if (field.first === last) field.first = next;
+    field.last = next;
+    return;
+  }
+  const pos = (previous?.comma || previous?.last || node.open || node.first).to;
+  let insert = "";
+  const added = [];
+  function append(raw) {
+    const from = pos + insert.length;
+    const tok = { from, to: from + raw.length, value: raw };
+    added.push(tok);
+    insert += raw;
+    return tok;
+  }
+  if (!node.open) node.open = append("(");
+  if (previous) {
+    if (!previous.comma) previous.comma = append(",");
+    insert += " ";
+  }
+  fields.push({
+    key,
+    first: append(key),
+    eq: append("="),
+    last: append(value),
+  });
+  if (!node.close) node.close = append(")");
+  splice(pos, pos, insert, added);
+}
+
 function freshId(name, text) {
   let n = 1;
   while (text.includes('"' + name + n + '"')) n++;
@@ -118,7 +212,7 @@ function freshId(name, text) {
 function snippet(name, text, t) {
   const id = freshId(name, text);
   const label = JSON.stringify(t("Button|Кнопка"));
-  const url = '"https://example.com/image.png"';
+  const url = '"attachment://image.png"';
   const samples = {
     text: 'text("' + t("New text|Новый текст") + '")',
     container: 'container(color=hex("#5865F2"))',

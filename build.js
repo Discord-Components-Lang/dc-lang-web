@@ -57,12 +57,10 @@ if (discord) {
     );
   writeFileSync(
     output + "/index.html",
-    read("playground/index.html")
-      .replace(
-        "connect-src 'self'",
-        "connect-src 'self' " + url + " https://cdn.discordapp.com",
-      )
-      .replace("img-src 'self'", "img-src 'self' https://cdn.discordapp.com"),
+    read("playground/index.html").replace(
+      "connect-src 'self'",
+      "connect-src 'self' " + url + " https://cdn.discordapp.com",
+    ),
   );
 }
 const worker = await build({

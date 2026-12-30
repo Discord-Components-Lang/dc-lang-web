@@ -293,6 +293,8 @@ try {
     .locator(".component-line")
     .filter({ has: p.locator("textarea") })
     .last();
+  // Keep both handles visible so the browser doesn't scroll mid-drag.
+  await firstText.evaluate((el) => el.scrollIntoView({ block: "start" }));
   await lastText
     .locator(".grip")
     .dragTo(firstText, { targetPosition: { x: 4, y: 3 } });
@@ -331,6 +333,28 @@ try {
 
   // Visual groups start empty, even when Discord requires children to render.
   const group = (name) => visual.locator('[data-kind="' + name + '"]');
+  const checkButtonLayout = async (node, destination = "ID") => {
+    const type = await node.locator(".button-style").boundingBox();
+    const target = await node
+      .getByLabel(destination, { exact: true })
+      .boundingBox();
+    const emoji = await node.locator(".field-emoji").boundingBox();
+    const text = await node.locator(".button-caption input").boundingBox();
+    assert(type.x + type.width <= target.x && Math.abs(type.y - target.y) < 1);
+    assert(emoji.x + emoji.width <= text.x && Math.abs(emoji.y - text.y) < 1);
+    assert(text.y >= target.y + target.height);
+    assert(
+      await node
+        .locator(".button-fields .block-field")
+        .evaluateAll((fields) =>
+          fields.every(
+            (f) =>
+              f.firstElementChild.getBoundingClientRect().bottom <=
+              f.lastElementChild.getBoundingClientRect().top,
+          ),
+        ),
+    );
+  };
   const addBlock = async (parent, name) => {
     await group(parent)
       .locator(":scope > .component-line .component-add")
@@ -344,6 +368,19 @@ try {
   await check("Hello world!");
   await p.click("#design");
   const field = visual.locator("textarea").first();
+  const initialSize = await field.boundingBox();
+  const x = initialSize.x + initialSize.width - 4;
+  const y = initialSize.y + initialSize.height - 4;
+  await p.mouse.move(x, y);
+  await p.mouse.down();
+  await p.mouse.move(x - 70, y + 100, { steps: 6 });
+  await p.mouse.up();
+  await field.fill("Hello world!\nSecond line\nThird line");
+  await check("Third line");
+  const resized = await field.boundingBox();
+  assert.equal(resized.width, initialSize.width);
+  assert(resized.height >= initialSize.height + 90);
+  await field.fill("Hello world!");
   await field.focus();
   await field.evaluate((el) => el.setSelectionRange(6, 11));
   await p.click("#emoji-trigger");
@@ -429,6 +466,8 @@ try {
     ),
   );
   await p.getByRole("menuitem", { name: "Button", exact: true }).click();
+  await checkButtonLayout(group("action_row"));
+  await group("action_row").locator(".field-emoji svg").waitFor();
   await group("action_row").locator(".button-style").click();
   assert.deepEqual(await p.getByRole("menuitemradio").allTextContents(), [
     "Primary",
@@ -447,6 +486,7 @@ try {
   await group("secondary").locator(".button-style").click();
   await p.getByRole("menuitemradio", { name: "Link" }).click();
   await group("link").getByLabel("URL").fill("https://example.com/details");
+  await checkButtonLayout(group("link"), "URL");
   assert.equal(
     await group("link").getByLabel("Text", { exact: true }).inputValue(),
     "Details",
@@ -513,6 +553,7 @@ try {
     .click();
   const entry = group("menu_action_item");
   await entry.getByLabel("Title").fill("Open docs");
+  await checkButtonLayout(entry);
   await entry.getByLabel("Item style").click();
   assert.deepEqual(await p.getByRole("menuitemradio").allTextContents(), [
     "Default",
@@ -636,6 +677,121 @@ try {
   console.log(
     "Partial previews, error counts, menu buttons, variables and template creation OK",
   );
+
+  // Optional fields stay out of the source until edited. Updating one must
+  // preserve sibling fields, comments, caret position and later token offsets.
+  const optionalSource = `message Buttons() {
+    section {
+      text("Details")
+      thumbnail("attachment://pic.png")
+    }
+    action_row {
+      primary("Go", "go",) // keep me
+      overflow_menu { group {
+        menu_action_item("Share", custom_id="share")
+      } }
+    }
+  }`;
+  await edit("source", optionalSource);
+  await check("Details");
+  await p.click("#design");
+  const thumb = group("thumbnail");
+  const sizeSelect = thumb.getByLabel("Size");
+  await sizeSelect.waitFor();
+  await checkButtonLayout(group("primary"));
+  assert.deepEqual(
+    await sizeSelect
+      .locator("option")
+      .evaluateAll((nodes) => nodes.map((n) => n.value)),
+    ["", "LARGE_RESPONSIVE", "LARGE", "MEDIUM_RESPONSIVE", "MEDIUM", "SMALL"],
+  );
+  await sizeSelect.selectOption("SMALL");
+  await p.waitForFunction(
+    () =>
+      document.querySelector("#preview").shadowRoot.querySelector(".thumb")
+        ?.offsetWidth === 40,
+  );
+  await thumb.getByLabel("Description").fill("Illustration");
+  await check("Illustration");
+  const pickEmoji = async (node) => {
+    await node.getByRole("button", { name: "Emoji", exact: true }).click();
+    await p.locator('.emoji-panel [aria-label=":grinning:"]').click();
+    await p.locator(".emoji-panel").waitFor({ state: "detached" });
+  };
+  await pickEmoji(group("primary"));
+  await p.locator("#preview .button .unicodeEmoji").waitFor();
+  await group("primary")
+    .getByRole("button", { name: "Emoji", exact: true })
+    .click();
+  await p.getByRole("button", { name: "Remove emoji" }).click();
+  await p
+    .locator("#preview .button .unicodeEmoji")
+    .waitFor({ state: "detached" });
+  await pickEmoji(group("primary"));
+  await entry.locator(".menu-entry").click();
+  const description = entry.getByLabel("Description");
+  await description.pressSequentially('Hello "world"');
+  await pickEmoji(entry);
+  await description.fill("");
+  await description.fill("Share this 🎉");
+  await entry.getByLabel("Item style").click();
+  await p.getByRole("menuitemradio", { name: "Danger" }).click();
+  await entry.locator(".menu-entry[data-style=danger]").waitFor();
+  await entry.getByLabel("ID").fill("share2");
+  await entry.locator(".menu-entry[data-style=danger]").click();
+  await p.getByText("No issues", { exact: true }).waitFor();
+  await p.locator("#preview .overflow").click();
+  await check("Share this");
+  await p.locator("#preview [role=menuitem] .unicodeEmoji").first().waitFor();
+  await p.keyboard.press("Escape");
+  await entry.locator(".component-more").click();
+  await p.getByRole("menuitemcheckbox", { name: "Disabled" }).click();
+  await p.getByText("No issues", { exact: true }).waitFor();
+  await p.click("#code");
+  const buttonCode = (await download("dc", "LevelUp")).toString();
+  assert(buttonCode.includes('primary("Go", "go", emoji="😀") // keep me'));
+  assert(
+    buttonCode.includes(
+      'thumbnail("attachment://pic.png", size=SMALL, description="Illustration")',
+    ),
+  );
+  const buttonJson = JSON.parse(await download("json", "Buttons"));
+  const [normal, overflow] = buttonJson.components[1].components;
+  assert.equal(normal.emoji.name, "😀");
+  const menuItem = overflow.groups[0].components[0];
+  assert.equal(menuItem.emoji.name, "😀");
+  assert.equal(menuItem.description, "Share this 🎉");
+  assert.equal(menuItem.disabled, true);
+  assert.equal(menuItem.custom_id, "share2");
+  assert.equal(menuItem.style, 2);
+  assert.equal(buttonJson.components[0].accessory.size, 4);
+  await edit(
+    "source",
+    `message Icons() {
+    action_row {
+      secondary("Info", "info", emoji="😀")
+      link("Help", "https://example.com/help", emoji="🎉")
+    }
+  }`,
+  );
+  await check("Info");
+  await p.click("#design");
+  const caption = group("secondary").getByLabel("Text", { exact: true });
+  await caption.fill("");
+  await group("secondary").getByLabel("ID").fill("info2");
+  await group("link").getByLabel("Text", { exact: true }).fill("");
+  await p.getByText("No issues", { exact: true }).waitFor();
+  await p.click("#code");
+  const icons = JSON.parse(await download("json", "Icons")).components[0]
+    .components;
+  assert.equal(icons[0].custom_id, "info2");
+  assert.equal(icons[1].url, "https://example.com/help");
+  assert(icons.every((button) => button.emoji.name && !button.label));
+  await p.click("#design");
+  await caption.pressSequentially("Info again");
+  await check("Info again");
+  await p.click("#code");
+  console.log("Thumbnail size, inline emoji, menu description and toggles OK");
 
   await p.mouse.move(720, 350);
   await p.mouse.down();

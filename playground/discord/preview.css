@@ -618,8 +618,12 @@ pre {
   padding: 8px 13px;
   background: #1212149e;
 }
-.gallery .media img {
-  cursor: zoom-in;
+.media:has(img) {
+  padding: 0;
+}
+.thumb.unavailable {
+  font-size: 10px;
+  padding: 2px;
 }
 .gallery.one .media :is(img, video) {
   object-fit: contain;

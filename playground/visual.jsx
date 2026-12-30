@@ -1,9 +1,11 @@
 import * as React from "react";
+import { EmojiPicker, EmojiIcon } from "./emoji";
 import { Parameters } from "./parameters.jsx";
 import { createRoot } from "react-dom/client";
 import {
   ArrowUpRight,
   Ban,
+  Check,
   ChevronDown,
   ChevronUp,
   ChevronRight,
@@ -27,6 +29,7 @@ import {
   transfer,
   changeButton,
   changeMenuStyle,
+  setArgument,
 } from "./blocks";
 import schema from "../../dc-lang-rust/crates/core/schema.json";
 import "./visual.css";
@@ -142,7 +145,7 @@ const styles = buttons.filter((b) => b !== "premium");
 function ButtonStyle({ value, t, change, choices = styles }) {
   const label =
     choices === styles
-      ? t("Button type|Тип кнопки")
+      ? t("Button type|Вид кнопки")
       : t("Item style|Стиль пункта");
   function style(name) {
     return (
@@ -153,38 +156,77 @@ function ButtonStyle({ value, t, change, choices = styles }) {
     );
   }
   return (
-    <Menu.Root modal={false}>
-      <Menu.Trigger className="button-style" aria-label={label} title={label}>
-        {style(value)}
-        <Icon paths={ChevronDown} />
-      </Menu.Trigger>
-      <DropdownMenuContent
-        className="block-menu"
-        align="start"
-        collisionPadding={8}
-      >
-        <Menu.RadioGroup value={value} onValueChange={change}>
-          {choices.map((v) => (
-            <Menu.RadioItem key={v} value={v} data-slot="dropdown-menu-item">
-              {style(v)}
-            </Menu.RadioItem>
-          ))}
-        </Menu.RadioGroup>
-      </DropdownMenuContent>
-    </Menu.Root>
+    <div className="block-field">
+      <span>{label}</span>
+      <Menu.Root modal={false}>
+        <Menu.Trigger className="button-style" aria-label={label} title={label}>
+          {style(value)}
+          <Icon paths={ChevronDown} />
+        </Menu.Trigger>
+        <DropdownMenuContent
+          className="block-menu"
+          align="start"
+          collisionPadding={8}
+        >
+          <Menu.RadioGroup value={value} onValueChange={change}>
+            {choices.map((v) => (
+              <Menu.RadioItem key={v} value={v} data-slot="dropdown-menu-item">
+                {style(v)}
+              </Menu.RadioItem>
+            ))}
+          </Menu.RadioGroup>
+        </DropdownMenuContent>
+      </Menu.Root>
+    </div>
   );
 }
 
+const sizeNames = {
+  LARGE_RESPONSIVE: "Large · responsive|Большая · адаптивная",
+  LARGE: "Large|Большая",
+  MEDIUM_RESPONSIVE: "Medium · responsive|Средняя · адаптивная",
+  MEDIUM: "Medium|Средняя",
+  SMALL: "Small|Маленькая",
+};
 const menuStyles = ["default", "danger", "link"];
-function MenuEntry({ node, t, valueOf, field, expanded, change }) {
+function ButtonFields({ node, controls, field, children }) {
+  const { visible, caption, emoji, description } = controls;
+  const target = visible.find((f) => f.key === "custom_id" || f.key === "url");
+  const title = visible.find((f) => f.key === "title");
+  const style = visible.find((f) => f.key === "style");
+  return (
+    <div className="button-fields">
+      <div className="button-main">
+        {children || (style && field(node, style, "style"))}
+        {target && field(node, target, "target")}
+      </div>
+      <div className="button-caption">
+        {emoji}
+        {caption || (title && field(node, title, "title"))}
+      </div>
+      {description}
+      {visible.map((f, i) =>
+        f === target || f === title || f === style ? null : field(node, f, i),
+      )}
+    </div>
+  );
+}
+
+function MenuEntry({
+  node,
+  t,
+  valueOf,
+  field,
+  expanded,
+  change,
+  custom,
+  controls,
+}) {
   const [open, setOpen] = React.useState(expanded);
   const values = Object.fromEntries(
-    node.fields.map((f, i) => {
+    node.fields.map((f) => {
       const raw = valueOf(f);
-      return [
-        f.eq ? f.first.value : components.menu_action_item.fields[i],
-        stringValue(raw) ?? raw,
-      ];
+      return [f.key, stringValue(raw) ?? raw];
     }),
   );
   const style = (values.style || "DEFAULT").toLowerCase();
@@ -204,7 +246,11 @@ function MenuEntry({ node, t, valueOf, field, expanded, change }) {
         onClick={() => setOpen(!open)}
       >
         <Icon paths={open ? ChevronDown : ChevronRight} />
-        {values.emoji && <span className="entry-emoji">{values.emoji}</span>}
+        {values.emoji && (
+          <span className="entry-emoji">
+            <EmojiIcon value={values.emoji} custom={custom} />
+          </span>
+        )}
         <span className="entry-copy">
           <span>{values.title || t(names.menu_action_item)}</span>
           {values.description && <small>{values.description}</small>}
@@ -227,21 +273,18 @@ function MenuEntry({ node, t, valueOf, field, expanded, change }) {
       </button>
       {open && (
         <div className="entry-editor">
-          {editable && (
-            <ButtonStyle
-              value={style}
-              choices={menuStyles}
-              t={t}
-              change={(next) => {
-                if (next !== style) change(next);
-              }}
-            />
-          )}
-          <div className="block-fields">
-            {node.fields.map((f, i) =>
-              editable && f.first.value === "style" ? null : field(node, f, i),
+          <ButtonFields {...{ node, controls, field }}>
+            {editable && (
+              <ButtonStyle
+                value={style}
+                choices={menuStyles}
+                t={t}
+                change={(next) => {
+                  if (next !== style) change(next);
+                }}
+              />
             )}
-          </div>
+          </ButtonFields>
         </div>
       )}
     </>
@@ -330,6 +373,7 @@ function childErrors(n, t) {
 function Builder({
   source,
   model,
+  custom,
   issues,
   choose,
   t,
@@ -349,7 +393,9 @@ function Builder({
     const row = active.current;
     if (!row) return;
     const target =
-      (select && row.querySelector("textarea,input:not([type])")) ||
+      (select &&
+        (row.querySelector(".button-caption input") ||
+          row.querySelector("textarea,input:not([type])"))) ||
       row.querySelector("select,.button-style,.component-more,.fold");
     target?.focus({ preventScroll: true });
     if (select) target?.select?.();
@@ -396,16 +442,165 @@ function Builder({
   function valueOf({ first, eq, last }) {
     return source.slice(eq ? eq.to : first.from, last.to).trim();
   }
+  // Optional controls are present even when the corresponding argument is
+  // absent. Only write a literal once the user actually chooses a value.
+  const [, redraw] = React.useReducer((n) => n + 1, 0);
+  function set(node, key, value) {
+    setArgument(source, tokens, node, key, value);
+    redraw();
+  }
+  function controls(node) {
+    const { name, fields, context } = node;
+    const available = components[context]?.fields || [];
+    const hidden = new Set();
+    function literal(key) {
+      const arg = fields.find((f) => f.key === key);
+      if (!arg) return "";
+      const value = valueOf(arg);
+      return value === arg.last.value ? stringValue(value) : undefined;
+    }
+    function optionalText(key, label, maxLength, placeholder) {
+      const value = literal(key);
+      // Leave multiline strings and expressions in the general field editor.
+      if (value === undefined || value.includes("\n")) return;
+      hidden.add(key);
+      return (
+        <label
+          className={key === "description" ? "block-field wide" : "block-field"}
+        >
+          <span title={key}>{t(label)}</span>
+          <input
+            value={value}
+            placeholder={placeholder}
+            maxLength={maxLength}
+            onChange={(e) =>
+              set(
+                node,
+                key,
+                e.target.value ? JSON.stringify(e.target.value) : null,
+              )
+            }
+          />
+        </label>
+      );
+    }
+    const optional = t("Optional|Необязательно");
+    const caption =
+      styles.includes(name) &&
+      optionalText(
+        "title",
+        names.text,
+        80,
+        literal("emoji") ? optional : undefined,
+      );
+    const description =
+      available.includes("description") &&
+      optionalText(
+        "description",
+        labels.description,
+        name === "media" || name === "thumbnail" ? 1024 : 100,
+        optional,
+      );
+    let emoji, size;
+    if (
+      available.includes("emoji") &&
+      name !== "premium" &&
+      (name !== "option" || node.parent.context === "string_select")
+    ) {
+      const value = literal("emoji");
+      if (value !== undefined) {
+        hidden.add("emoji");
+        emoji = (
+          <EmojiPicker
+            custom={custom}
+            t={t}
+            value={value}
+            onPick={(v) => set(node, "emoji", v ? JSON.stringify(v) : null)}
+          />
+        );
+      }
+    }
+    if (name === "thumbnail") {
+      const arg = fields.find((f) => f.key === "size");
+      const raw = arg && valueOf(arg);
+      const value = raw && (stringValue(raw) ?? raw);
+      if (!arg || schema.sizes.includes(value)) {
+        hidden.add("size");
+        size = (
+          <label className="thumb-size">
+            <span>{t(labels.size)}</span>
+            <select
+              value={value || ""}
+              onChange={(e) => set(node, "size", e.target.value || null)}
+            >
+              <option value="">{t("Automatic|Авто")}</option>
+              {schema.sizes.map((s) => (
+                <option key={s} value={s}>
+                  {t(sizeNames[s])}
+                </option>
+              ))}
+            </select>
+          </label>
+        );
+      }
+    }
+    const flags = [];
+    for (const key of available) {
+      if (
+        ![
+          "disabled",
+          "required",
+          "expanded",
+          "spoiler",
+          "divider",
+          "default",
+        ].includes(key)
+      )
+        continue;
+      if (name === "color_picker" && key === "default") continue;
+      if (
+        name.endsWith("_select") &&
+        (key === "required" || key === "disabled")
+      ) {
+        let root = node;
+        while (root.parent) root = root.parent;
+        if ((root.name === "modal") !== (key === "required")) continue;
+      }
+      const arg = fields.find((f) => f.key === key);
+      const raw = arg && valueOf(arg);
+      if (arg && !["true", "false"].includes(raw)) continue;
+      const initial = key === "required" || key === "divider";
+      const checked = arg ? raw === "true" : initial;
+      hidden.add(key);
+      const toggle = () =>
+        set(
+          node,
+          key,
+          !checked === initial && (!arg || arg.eq) ? null : String(!checked),
+        );
+      flags.push(
+        <Menu.CheckboxItem
+          key={key}
+          data-slot="dropdown-menu-item"
+          checked={checked}
+          onCheckedChange={toggle}
+        >
+          <span className="flag-check">
+            <Menu.ItemIndicator>
+              <Icon paths={Check} />
+            </Menu.ItemIndicator>
+          </span>
+          {t(labels[key])}
+        </Menu.CheckboxItem>,
+      );
+    }
+    const visible = fields.filter((f) => !hidden.has(f.key));
+    return { emoji, caption, description, size, flags, visible };
+  }
   function field(node, spec, index) {
-    const { first, eq, last } = spec;
+    const { first, last } = spec;
     const { name, context } = node;
-    const key = eq
-      ? first.value
-      : name === "link" && index === 1
-        ? "url"
-        : name === "premium"
-          ? "sku_id"
-          : components[context]?.fields[index] || first.value;
+    const key = spec.key ?? first.value;
     const raw = last.value;
     const value = valueOf(spec);
     const label = t(
@@ -665,15 +860,20 @@ function Builder({
     const down =
       movable && index + 1 < siblings.length && !siblings[index + 1].logic;
     const collapsed = closed.has(first);
+    const extra = movable ? controls(node) : {};
     const visibleFields = template
       ? node.fields.filter((f) => f.header)
-      : node.fields;
-    const fields =
-      !entry && visibleFields?.length ? (
-        <div className="block-fields">
-          {visibleFields.map((f, i) => field(node, f, i))}
-        </div>
-      ) : null;
+      : extra.visible;
+    const fields = isButton ? (
+      <ButtonFields node={node} controls={extra} field={field}>
+        <ButtonStyle value={name} t={t} change={switchButton} />
+      </ButtonFields>
+    ) : !entry && (visibleFields?.length || extra.description) ? (
+      <div className="block-fields">
+        {visibleFields.map((f, i) => field(node, f, i))}
+        {extra.description}
+      </div>
+    ) : null;
     const inlineFields =
       typeof groupName === "string" ||
       (!error &&
@@ -746,32 +946,36 @@ function Builder({
             </button>
           ) : entry ? (
             <MenuEntry
-              {...{ node, t, valueOf, field }}
+              {...{ node, t, valueOf, field, custom }}
+              controls={extra}
               expanded={focus === first.from}
               change={(next) =>
                 replace(changeMenuStyle(source.text, node, next))
               }
             />
           ) : variants ? (
-            <select
-              aria-label={t("Style|Стиль")}
-              data-variant={name}
-              value={name}
-              onChange={(e) =>
-                replace({
-                  from: first.from,
-                  to: first.to,
-                  insert: e.target.value,
-                  focus: first.from,
-                })
-              }
-            >
-              {variants.map((v) => (
-                <option key={v} value={v}>
-                  {t(names[v])}
-                </option>
-              ))}
-            </select>
+            <label className="block-field input-style">
+              <span>{t(labels.style)}</span>
+              <select
+                aria-label={t(labels.style)}
+                data-variant={name}
+                value={name}
+                onChange={(e) =>
+                  replace({
+                    from: first.from,
+                    to: first.to,
+                    insert: e.target.value,
+                    focus: first.from,
+                  })
+                }
+              >
+                {variants.map((v) => (
+                  <option key={v} value={v}>
+                    {t(names[v])}
+                  </option>
+                ))}
+              </select>
+            </label>
           ) : (
             !isButton &&
             (name !== "text" || error || !fields) && (
@@ -780,7 +984,8 @@ function Builder({
               </span>
             )
           )}
-          {isButton && <ButtonStyle value={name} t={t} change={switchButton} />}
+          {!entry && !isButton && extra.emoji}
+          {extra.size}
           {(error || (collapsed && nested > 0)) && (
             <span className="block-error" role="alert">
               {error && (draftHint(error, t) || error)}
@@ -819,6 +1024,10 @@ function Builder({
           )}
           {movable ? (
             <BlockMenu title={t("Actions for |Действия для блока ") + title}>
+              {extra.flags}
+              {extra.flags.length > 0 && (
+                <Menu.Separator className="flag-divider" />
+              )}
               <Command
                 icon={ChevronUp}
                 title={t("Move up|Вверх")}
@@ -939,7 +1148,12 @@ export function mountVisual(element, source, getRanges, t, openCode, choose) {
   const root = createRoot(element);
   let generation = 0,
     issues = {},
+    custom = [],
     draw;
+  refresh.catalog = (rows) => {
+    custom = rows;
+    draw?.();
+  };
   refresh.report = (next) => {
     issues = next || {};
     draw?.();
@@ -986,6 +1200,7 @@ export function mountVisual(element, source, getRanges, t, openCode, choose) {
             {...{
               source,
               model,
+              custom,
               issues,
               choose,
               select,

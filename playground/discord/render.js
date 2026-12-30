@@ -14,6 +14,19 @@ export function emojiSource(segment) {
   return png && "data:image/png;base64," + png;
 }
 
+// A pasted Discord emoji can be previewed even without the server catalog.
+export function serverEmoji(code) {
+  const match = /^<(a?):(\w{2,32}):(\d{17,20})>$/.exec(code);
+  if (!match) return;
+  const [, animated, name, id] = match;
+  const url =
+    "https://cdn.discordapp.com/emojis/" +
+    id +
+    (animated ? ".gif" : ".png") +
+    "?size=64";
+  return { code, name, id, url };
+}
+
 export function drawPreview(
   root,
   frame,
@@ -40,20 +53,25 @@ export function drawPreview(
   }
   const emoji = (x) =>
     x
-      ? (x.id ? (custom.get(x.id)?.code ?? ":" + x.name + ":") : x.name) + " "
+      ? (x.id
+          ? (custom.get(x.id)?.code ??
+            "<" + (x.animated ? "a" : "") + ":" + x.name + ":" + x.id + ">")
+          : x.name) + " "
       : "";
   const color = (v) =>
     "#" + (Number(v) & 0xffffff).toString(16).padStart(6, "0");
 
   function richText(node, s) {
-    if (!custom.size || !s.includes(":")) return unicode(node, s);
+    if (!s.includes("<")) return unicode(node, s);
     let at = 0;
     for (const m of s.matchAll(/<a?:\w+:(\d+)>/g)) {
-      const item = custom.get(m[1]);
+      const item = custom.get(m[1]) || (navigator.onLine && serverEmoji(m[0]));
       if (!item) continue;
       unicode(node, s.slice(at, m.index));
       const img = document.createElement("img");
       img.alt = item.code;
+      img.referrerPolicy = "no-referrer";
+      img.onerror = () => img.replaceWith(":" + item.name + ":");
       img.src = item.url;
       img.className = "unicodeEmoji";
       node.append(img);
@@ -327,16 +345,40 @@ export function drawPreview(
     };
     return wrap;
   }
-  function media(c, thumb = false) {
+  function media(c, thumb = false, onSize) {
     const n = el("div", "media" + (thumb ? " thumb" : ""));
     if (thumb)
       n.style.width =
         ([mobile ? 64 : 85, 85, mobile ? 48 : 64, 64, 40][c.size ?? 0] || 80) +
         "px";
     const url = String(c.media?.url ?? "");
-    n.title = c.description || url;
-    // Never resolve a template URL into an image or a request.
-    n.textContent = c.description || url || translate("Media|Медиа");
+    const remote = URL.canParse(url) ? new URL(url) : null;
+    const label = c.description || url || translate("Media|Медиа");
+    n.title = label;
+    if (remote?.protocol === "https:" && !remote.username && !remote.password) {
+      // Only media fields can request images. Never interpret text as HTML.
+      const img = el("img");
+      img.alt = c.description || "";
+      img.referrerPolicy = "no-referrer";
+      img.decoding = "async";
+      img.onload = () => onSize?.(img.naturalWidth, img.naturalHeight);
+      img.onerror = () => {
+        n.replaceChildren(
+          c.description ||
+            translate("Image unavailable|Изображение недоступно"),
+        );
+        n.classList.add("unavailable");
+      };
+      function load() {
+        n.replaceChildren(img);
+        img.src = url;
+      }
+      if (navigator.onLine) load();
+      else {
+        n.textContent = label;
+        window.addEventListener("online", load, { once: true, signal });
+      }
+    } else n.textContent = label;
     return c.spoiler ? spoiler(n) : n;
   }
   // Match the web client's rows. Only the single item uses the full, uncropped frame.
@@ -353,7 +395,20 @@ export function drawPreview(
           slot = el("div", "slot");
         slots.push(slot);
         band.append(slot);
-        slot.append(media(items[index]));
+        slot.append(
+          media(
+            items[index],
+            false,
+            count === 1
+              ? (w, h) => {
+                  if (!w || !h) return;
+                  const scale = Math.min(1, 600 / w, 350 / h);
+                  root.style.width = Math.max(1, Math.round(w * scale)) + "px";
+                  ratio(0, w + " / " + h);
+                }
+              : undefined,
+          ),
+        );
       }
     }
     if (count <= 4) row(["", "single", "pair", "triple", "quad"][count], count);
@@ -362,7 +417,7 @@ export function drawPreview(
       if (count % 3 === 2) row("pair", 2);
       row("squares", count - slots.length);
     }
-    // With remote media disabled, use the plugin's fallback dimensions.
+    // Reserve space while images load. Multi-item galleries use fixed crops.
     const ratio = (index, value) =>
       slots[index].style.setProperty("--ratio", value);
     let width = 600;

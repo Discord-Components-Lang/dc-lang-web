@@ -155,6 +155,7 @@ const actions = mountActions(
   },
   (rows) => {
     source.catalog(rows);
+    visual.catalog(rows);
     preview.catalog(rows);
     if (answer?.output || answer?.partial)
       preview.render(JSON.parse(answer.output ?? answer.partial), t);
@@ -293,9 +294,32 @@ for (const id of ["desktop", "mobile"])
       $(b).setAttribute("aria-pressed", id === b);
   };
 $("desktop").click();
+// PNG export needs readable pixels. Use the image policy for external hosts,
+// leaving connect-src limited to the application's API endpoints.
+async function exportImage({ kind, url }) {
+  if (kind !== "image" || !url.startsWith("https://")) return;
+  const img = new Image();
+  img.crossOrigin = "anonymous";
+  img.referrerPolicy = "no-referrer";
+  img.src = url;
+  await img.decode();
+  const canvas = document.createElement("canvas");
+  const scale = Math.min(
+    1,
+    1200 / Math.max(img.naturalWidth, img.naturalHeight),
+  );
+  canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+  canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+  canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+  return new Promise((resolve, reject) =>
+    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(Error("PNG")))),
+  );
+}
 async function capture(node) {
   const image = await toCanvas(node, {
     pixelRatio: 2,
+    resources: { resolve: exportImage },
+    includeQueryParams: true,
     style: { margin: "0" },
     // SVG foreignObject can drop @font-face size-adjust. Apply it in pixels
     // while preserving the original computed line heights and box dimensions.
@@ -369,6 +393,13 @@ async function exportFile(format, action) {
     } else await navigator.clipboard.writeText(content);
     notice("Copied ." + format + "|Скопировано ." + format);
   } catch {
+    if (
+      format === "png" &&
+      preview.captureTarget()?.querySelector("img[src^='https:']")
+    )
+      return notice(
+        "Could not export PNG. Check whether the image host allows cross-origin access.|Не удалось сохранить PNG. Проверьте, разрешает ли сервер изображения доступ через CORS.",
+      );
     notice(
       action === "download"
         ? "Download failed. Try again.|Не удалось скачать файл. Попробуйте ещё раз."

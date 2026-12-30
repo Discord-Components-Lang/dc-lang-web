@@ -9,7 +9,7 @@
 
 # DC Lang · Web
 
-[Open the editor](https://discord-components-lang.github.io/dc-lang-web/)
+[Open the editor](https://dcl.ynovka.ru/)
 
 Edit a .dc message or modal, set defaults in the declaration and copy or download .dc, .json or a .png preview. Switch between English and Russian in the header. The [guide](docs/guide.js) and [playground](playground/PLAN.md) run in one static page.
 
@@ -26,7 +26,9 @@ npm start
 
 Open [the playground](http://127.0.0.1:4173/) or [the guide](http://127.0.0.1:4173/#docs). Open LevelUp, wait for the first preview and disconnect. Use Ctrl+Enter to render immediately. Click the filename to find a recent file or create one. Choose the component above the preview. The editor saves changes and the selection to localStorage every 10 seconds, on file switches and when leaving the page. It requests persistent storage on the first file action. The browser may decline or clear data. Download important files as .dc. Reloading requires access to the site.
 
-The [toolbar](playground/ui.jsx) uses locally bundled shadcn/ui Button and DropdownMenu components adapted to the project CSS. CodeMirror handles editing. A worker runs dc-lang-core compiled to WebAssembly with a four-second timeout. The browser never uploads templates or inputs. Fonts, scripts, examples and the compiler are bundled. No bot token is needed. The Discord preview supports basic Markdown, represents media locally and does not send interactions. Rust diagnostics retain their original wording. Clipboard access requires localhost or HTTPS.
+The [toolbar](playground/ui.jsx) uses locally bundled shadcn/ui Button and DropdownMenu components adapted to the project CSS. CodeMirror handles editing. A worker runs dc-lang-core compiled to WebAssembly with a four-second timeout. Templates compile in the browser. Fonts, scripts, examples and the compiler are bundled. No bot token is needed. The Discord preview supports basic Markdown and does not send interactions. Rust diagnostics retain their original wording. Clipboard access requires localhost or HTTPS.
+
+The preview automatically requests thumbnails and gallery images from the HTTPS URLs in the rendered template. Those hosts receive the full image request, including query parameters. Server emoji load from Discord's CDN. Offline, the preview shows a description or URL for remote images. PNG export requires the image host to allow cross-origin access (CORS).
 
 The palette icon beside the phone switches only the Discord preview between Light, Ash, Dark and Onyx. PNG export uses the selected theme. Component families have separate colors and matching brackets share a color at each nesting depth.
 
@@ -35,6 +37,8 @@ The [web palette](playground/syntax.css) maps colors to semantic token names. Th
 The [preview](playground/discord) adapts dc-lang-intellij’s src/main/resources/preview.html at 7eea1a6. For the build, place dc-lang-intellij alongside the other repositories. Use src/main/twemoji-17.0.3.zip, docs/REFERENCE.md and src/main/resources/docs/. No IDE installation is needed. The site bundles unchanged [Twemoji 17.0.3](https://github.com/jdecked/twemoji/tree/v17.0.3) graphics by Twitter and contributors under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 ## Optional Discord integration
+
+For the hosted editor, open [Supabase URL Configuration](https://supabase.com/dashboard/project/_/auth/url-configuration). Set **Site URL** to `https://dcl.ynovka.ru/` and add that exact address to **Redirect URLs**. Remove the old Pages address once the move is complete. In the [Discord Developer Portal](https://discord.com/developers/applications), keep the Supabase callback `https://<project-ref>.supabase.co/auth/v1/callback` under **OAuth2 → Redirects**. Supabase sends the browser back to the editor.
 
 The default build works offline after loading. Set repository variables `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` and `DISCORD_CLIENT_ID` together for Discord login. Configure the sibling dc-lang-bot project first. Its README covers the database, provider and worker setup. The browser receives a publishable key only. Server emoji images come from Discord CDN. Send and Edit immediately queue the rendered message through Supabase. Run `npm run test:discord` after building to exercise the integration with mocked endpoints.
 

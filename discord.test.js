@@ -3,7 +3,7 @@ import { strict as assert } from "node:assert";
 
 // Exercise a configured build with a mocked OAuth redirect and RPC. No external traffic.
 const origin = "https://test.invalid";
-const base = origin + "/dc-lang-web/";
+const base = origin + "/";
 const browser = await chromium.launch();
 try {
   const ctx = await browser.newContext({
@@ -55,6 +55,7 @@ try {
       });
     if (path === "/auth/v1/authorize") {
       assert.equal(url.searchParams.get("provider"), "discord");
+      assert.equal(url.searchParams.get("redirect_to"), base);
       assert(url.searchParams.get("code_challenge"));
       return route.fulfill({
         contentType: "text/html",
@@ -246,6 +247,85 @@ try {
   await p.waitForSelector(".deliver:enabled");
   assert.equal(await p.textContent(".destination"), "#news");
   assert.equal(await p.textContent(".deliver"), "Edit");
+  // Render HTTPS media under the real CSP with a stub image host.
+  const signed = "https://images.invalid/test.png?ex=123&token=some%2Bdata&";
+  const mediaRequests = [];
+  await ctx.route("https://images.invalid/**", (route) => {
+    mediaRequests.push(route.request());
+    if (route.request().url() !== signed)
+      return route.fulfill({ contentType: "text/plain", body: "not an image" });
+    return route.fulfill({
+      path: "playground/bot.svg",
+      headers: { "access-control-allow-origin": "*" },
+    });
+  });
+  const replaceSource = async (text) => {
+    await p.click("#source .cm-content");
+    await p.keyboard.press("Control+a");
+    await p.keyboard.insertText(text);
+  };
+  await replaceSource(`message LevelUp() {
+    section { text("Pic") thumbnail("${signed}",size=SMALL,description="Badge") }
+    media_gallery { media("${signed}") media("https://images.invalid/missing") media("attachment://local.png") }
+    action_row {
+      primary("Go","go")
+      overflow_menu { group { menu_action_item("Send",custom_id="share") } }
+    }
+  }`);
+  await p.locator("#preview .media.unavailable").waitFor();
+  await p.locator("#preview .gallery img").evaluate((img) => img.decode());
+  await p.locator("#preview .thumb img").evaluate((img) => img.decode());
+  assert.equal(
+    await p.locator("#preview .thumb img").getAttribute("alt"),
+    "Badge",
+  );
+  assert.equal(
+    await p.locator("#preview .thumb img").getAttribute("src"),
+    signed,
+  );
+  assert(mediaRequests.some((req) => req.url() === signed));
+  assert(
+    mediaRequests.every(
+      (req) => !req.headers().referer && req.resourceType() === "image",
+    ),
+  );
+  await p.click("#design");
+  const entries = p.locator("#visual [data-kind=menu_action_item]");
+  await entries.locator(".menu-entry").click();
+  for (const node of [p.locator("#visual [data-kind=primary]"), entries]) {
+    await node.getByRole("button", { name: "Emoji", exact: true }).click();
+    await p.click('.emoji-grid button[aria-label=":party_test_icon:"]');
+    await node.locator(".field-emoji img").evaluate((img) => img.decode());
+  }
+  await p.locator("#preview .button img.unicodeEmoji").waitFor();
+  await p.locator("#preview .overflow").click();
+  await p.locator("#preview [role=menuitem] img.unicodeEmoji").waitFor();
+  await p.keyboard.press("Escape");
+  await p.click("#code");
+  await p.keyboard.press("Control+a");
+  await p.keyboard.press("Control+c");
+  const sourceWithIcons = await p.evaluate(() =>
+    navigator.clipboard.readText(),
+  );
+  assert.equal(
+    sourceWithIcons.split('emoji="<:party_test_icon:123456789012345678>"')
+      .length,
+    3,
+  );
+  assert(sourceWithIcons.includes(signed));
+  // Pasted emoji from outside the current server do not need a catalog entry.
+  await p.click("#design");
+  await p.click("#visual [data-kind=primary] .field-emoji");
+  await p.fill(".emoji-panel input", "<a:wave_icon:223456789012345678>");
+  await p.click('.emoji-grid button[aria-label=":wave_icon:"]');
+  await p
+    .locator('#preview .button img[src*="223456789012345678.gif"]')
+    .waitFor();
+  await p.click("#code");
+  console.log(
+    "External media, fallback and server emoji in buttons and menu items OK",
+  );
+
   await p.click(".account-trigger");
   await p.getByText("Sign out", { exact: true }).click();
   await p.getByText("Sign in to send").waitFor();
