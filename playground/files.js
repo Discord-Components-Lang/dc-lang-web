@@ -27,8 +27,13 @@ export function refreshFiles(active) {
   }
 }
 refreshFiles();
-export function saveFile(name, source, target) {
-  files.set(name, { source, target, time: Date.now() });
+export function saveFile(
+  name,
+  source,
+  target,
+  imported = files.get(name)?.imported,
+) {
+  files.set(name, { source, target, imported, time: Date.now() });
   pending.add(name);
   for (const key of pending) {
     try {

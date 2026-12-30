@@ -37,6 +37,12 @@ fn placeholder(program: &Program, name: &str, ty: &str, budget: &mut usize, dept
 
 pub fn render(request: &Value) -> Value {
     let source = request["source"].as_str().unwrap_or_default();
+    if request["feature"] == "import" {
+        return match dc_lang_core::import_json(source) {
+            Ok(dc) => json!({"source":dc}),
+            Err(e) => json!({"error":e.to_string()}),
+        };
+    }
     if request["feature"] == "ranges" || request["feature"] == "outline" {
         // CodeMirror and JS string offsets count UTF-16 code units.
         let (mut byte, mut offset) = (0, 0);

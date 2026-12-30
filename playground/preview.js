@@ -16,9 +16,11 @@ export function createPreview(host) {
       ? "frame mobile"
       : "frame";
   }
-  let custom = new Map();
+  let custom = new Map(),
+    localOnly = false;
   return {
-    catalog(rows) {
+    catalog(rows, imported) {
+      localOnly = imported;
       custom = new Map(rows.map((e) => [e.id, e]));
     },
     render(payload, t) {
@@ -30,6 +32,7 @@ export function createPreview(host) {
         t,
         frame.classList.contains("mobile"),
         custom,
+        localOnly,
       );
     },
     error(message, focus) {

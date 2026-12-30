@@ -48,7 +48,9 @@ export function aliasImage(name) {
   return char && emojiSource(char);
 }
 export function EmojiIcon({ value, custom }) {
-  const item = custom.find((item) => item.code === value) || serverEmoji(value);
+  const item =
+    custom &&
+    (custom.find((item) => item.code === value) || serverEmoji(value));
   const alias = value.match(/^:(\w+):$/);
   const src = item?.url || (alias ? aliasImage(alias[1]) : emojiSource(value));
   return src ? (

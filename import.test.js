@@ -1,0 +1,87 @@
+import { strict as assert } from "node:assert";
+import { readFileSync } from "node:fs";
+
+export async function testImport(browser, url) {
+  const page = await browser.newPage({ locale: "en-US" });
+  page.setDefaultTimeout(10000);
+  const responses = [];
+  page.on("response", (r) => {
+    if (r.url().endsWith("core.wasm")) responses.push(r.status());
+  });
+  await page.goto(url, { waitUntil: "networkidle" });
+  assert.deepEqual(responses, [200]);
+  const requests = [];
+  page.on("request", (r) => {
+    if (/^https?:/.test(r.url())) requests.push(r.url());
+  });
+  await page.context().setOffline(true);
+  for (const [i, name] of ["Rewards", "Feedback", "Welcome"].entries()) {
+    if (i) await page.click("#file");
+    await page.click(".import-json:visible");
+    const dialog = page.locator("#import-dialog");
+    const raw = dialog.locator("textarea");
+    await raw.fill('{"components":[{"type":99}]}');
+    await dialog.getByText(/components\[0\].type/).waitFor();
+    assert.equal(await dialog.locator(".create").isVisible(), false);
+    if (i)
+      assert.equal(
+        await page.locator("#file span").first().innerText(),
+        i === 1 ? "Imported.dc" : "Imported2.dc",
+      );
+    const path = "examples/expected/" + name + ".json";
+    const source = readFileSync(
+      "../dc-lang-rust/tests/import/" + name + ".dc",
+      "utf8",
+    );
+    await raw.fill(readFileSync(path, "utf8"));
+    await dialog.locator("pre").waitFor();
+    assert.equal(await dialog.locator("pre").textContent(), source);
+    await dialog.locator("input").setInputFiles(path);
+    await dialog.locator(".download").waitFor();
+    const [download] = await Promise.all([
+      page.waitForEvent("download"),
+      dialog.locator(".download").click(),
+    ]);
+    assert.equal(readFileSync(await download.path(), "utf8"), source);
+    await dialog.locator(".create").click();
+    await page
+      .locator("#source .cm-content")
+      .getByText(/Imported/)
+      .first()
+      .waitFor();
+    await page
+      .locator("#preview")
+      .getByText(["Награды", "Your feedback", "Hello, Ada!"][i], {
+        exact: false,
+      })
+      .first()
+      .waitFor();
+  }
+  await page.context().setOffline(false);
+  await page.route("https://example.invalid/**", (route) => route.abort());
+  await page.route("https://cdn.discordapp.com/**", (route) => route.abort());
+  await page.click("#file");
+  await page.click(".import-json:visible");
+  await page.fill(
+    "#import-dialog textarea",
+    JSON.stringify({
+      components: [
+        { type: 10, content: "<:test:123456789012345678>" },
+        {
+          type: 12,
+          items: [
+            {
+              media: { url: "https://example.invalid/private.png" },
+              description: "Local preview",
+            },
+          ],
+        },
+      ],
+    }),
+  );
+  await page.click("#import-dialog .create");
+  await page.locator("#preview").getByText("Local preview").waitFor();
+  assert.deepEqual(requests, []);
+  await page.close();
+  console.log("Discord JSON imports, downloads and offline previews OK");
+}

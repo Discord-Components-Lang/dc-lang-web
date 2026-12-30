@@ -1168,3 +1168,60 @@ article summary {
   vertical-align: -0.24em;
   object-fit: contain;
 }
+
+#import-dialog {
+  color: inherit;
+  background: var(--base);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 22px;
+  width: min(600px, 95vw);
+  max-height: 90dvh;
+}
+#import-dialog::backdrop {
+  background: #0009;
+}
+#import-dialog h2 {
+  margin: 0 0 16px;
+  font-size: 18px;
+}
+#import-dialog label {
+  display: block;
+  margin-top: 16px;
+  color: var(--muted);
+}
+#import-dialog textarea,
+#import-dialog pre {
+  display: block;
+  width: 100%;
+  margin: 8px 0;
+  background: var(--card);
+  color: inherit;
+  border: 1px solid var(--line);
+  padding: 12px;
+  border-radius: 8px;
+  font: 13px/1.5 var(--mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow: auto;
+}
+#import-dialog textarea {
+  height: 16vh;
+  resize: vertical;
+}
+#import-dialog pre {
+  max-height: 30vh;
+}
+#import-dialog pre:empty {
+  display: none;
+}
+#import-dialog [role="alert"] {
+  color: #ff9797;
+  overflow-wrap: anywhere;
+}
+#import-dialog footer:not([hidden]) {
+  display: flex;
+  gap: 8px;
+  float: right;
+  flex-wrap: wrap;
+}

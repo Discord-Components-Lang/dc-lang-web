@@ -1,3 +1,4 @@
+import { testImport } from "./import.test.js";
 import { chromium } from "playwright";
 import { createServer } from "node:http";
 import { readFileSync, writeFileSync } from "node:fs";
@@ -51,6 +52,7 @@ let browser;
 try {
   browser = await chromium.launch();
   const url = "http://127.0.0.1:" + server.address().port + prefix;
+  await testImport(browser, url);
   const context = await browser.newContext({
     locale: "en-US",
     permissions: ["clipboard-read", "clipboard-write"],

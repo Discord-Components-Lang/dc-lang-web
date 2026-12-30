@@ -231,7 +231,7 @@ export function mountActions(
   }
   return (t, valid) => root.render(<Actions t={t} valid={valid} />);
 }
-function FileList({ t, active, samples, openFile, home = false }) {
+function FileList({ importJson, t, active, samples, openFile, home = false }) {
   const [query, search] = React.useState("");
   const [creating, create] = React.useState(false);
   const [error, setError] = React.useState("");
@@ -280,10 +280,16 @@ function FileList({ t, active, samples, openFile, home = false }) {
       </div>
     </form>
   ) : (
-    <button className="create-file" onClick={() => create(true)}>
-      <Icon paths={FilePlus2} />
-      {t("New file|Создать файл")}
-    </button>
+    <>
+      <button className="create-file" onClick={() => create(true)}>
+        <Icon paths={FilePlus2} />
+        {t("New file|Создать файл")}
+      </button>
+      <button className="import-json" onClick={importJson}>
+        <Icon paths={FileCode2} />
+        {t("Import JSON|Импорт JSON")}
+      </button>
+    </>
   );
   const filter = (
     <label className="file-search">
@@ -391,6 +397,10 @@ function FileMenu(props) {
         >
           <FileList
             {...props}
+            importJson={() => {
+              setOpen(false);
+              props.importJson();
+            }}
             openFile={(name) => {
               setOpen(false);
               props.openFile(name);
@@ -401,10 +411,10 @@ function FileMenu(props) {
     </Popover.Root>
   );
 }
-export function mountFiles(home, node, samples, openFile) {
+export function mountFiles(home, node, samples, openFile, importJson) {
   const root = createRoot(home);
   return (t, active) => {
-    const props = { t, active, samples, openFile };
+    const props = { t, active, samples, openFile, importJson };
     root.render(
       active ? (
         createPortal(<FileMenu {...props} />, node)

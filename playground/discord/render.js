@@ -34,6 +34,7 @@ export function drawPreview(
   translate,
   mobile,
   custom = new Map(),
+  localOnly = false,
 ) {
   function el(tag, cls = "", text) {
     const n = document.createElement(tag);
@@ -62,7 +63,7 @@ export function drawPreview(
     "#" + (Number(v) & 0xffffff).toString(16).padStart(6, "0");
 
   function richText(node, s) {
-    if (!s.includes("<")) return unicode(node, s);
+    if (localOnly || !s.includes("<")) return unicode(node, s);
     let at = 0;
     for (const m of s.matchAll(/<a?:\w+:(\d+)>/g)) {
       const item = custom.get(m[1]) || (navigator.onLine && serverEmoji(m[0]));
@@ -355,7 +356,12 @@ export function drawPreview(
     const remote = URL.canParse(url) ? new URL(url) : null;
     const label = c.description || url || translate("Media|Медиа");
     n.title = label;
-    if (remote?.protocol === "https:" && !remote.username && !remote.password) {
+    if (
+      !localOnly &&
+      remote?.protocol === "https:" &&
+      !remote.username &&
+      !remote.password
+    ) {
       // Only media fields can request images. Never interpret text as HTML.
       const img = el("img");
       img.alt = c.description || "";

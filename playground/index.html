@@ -96,6 +96,30 @@
       </section>
     </main>
     <main id="docs" hidden></main>
+    <dialog id="import-dialog" aria-labelledby="import-title">
+      <h2
+        id="import-title"
+        data-t="Import Discord JSON|Импорт Discord JSON"
+      ></h2>
+      <input type="file" accept=".json,application/json" aria-label="JSON" />
+      <label
+        ><span
+          data-t="Or paste a message or modal (UTF-8, ≤ 1 MiB)|Или вставьте сообщение или форму (UTF-8, до 1 МиБ)"
+        ></span>
+        <textarea spellcheck="false" autofocus></textarea>
+      </label>
+      <div role="alert"></div>
+      <pre aria-label="Imported.dc"></pre>
+      <footer hidden>
+        <button class="download" data-t="Download .dc|Скачать .dc"></button>
+        <button
+          class="create ui-button"
+          data-variant="default"
+          data-t="Create file|Создать файл"
+        ></button>
+      </footer>
+      <button class="cancel" data-t="Cancel|Отмена"></button>
+    </dialog>
     <div id="toast" aria-live="polite" hidden></div>
   </body>
 </html>

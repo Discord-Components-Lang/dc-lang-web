@@ -1,3 +1,4 @@
+import { setupImport } from "./import";
 import { draftHint, mountVisual } from "./visual.jsx";
 import { assistant } from "./assist";
 import { splitter } from "./split";
@@ -55,12 +56,33 @@ splitter($("workspace"), $("split"));
 let active, answer, timer, timeout, worker, module, toastTimer;
 let dirty = false,
   selected = "";
-const fileUI = mountFiles($("home"), $("files"), samples, load);
 const script = URL.createObjectURL(
   new Blob([WORKER], { type: "text/javascript" }),
 );
 const preview = createPreview($("preview"));
 const ask = assistant(script, () => module);
+const openImport = setupImport(
+  ask,
+  (text) => {
+    save();
+    if (dirty) return false;
+    refreshFiles(active);
+    const names = new Set(
+      [...files.keys(), ...samples.map((s) => s.name)].map((n) =>
+        n.toLowerCase(),
+      ),
+    );
+    let name = "Imported";
+    for (let i = 2; names.has(name.toLowerCase()); i++) name = "Imported" + i;
+    saveFile(name, text, "Imported", true);
+    load(name);
+    mode(false);
+    return true;
+  },
+  download,
+  t,
+);
+const fileUI = mountFiles($("home"), $("files"), samples, load, openImport);
 const source = editor("source", schedule, $("cursor"), ask);
 const visual = mountVisual(
   $("visual"),
@@ -128,6 +150,13 @@ function tip(b) {
   b.title = t(b.dataset.tip);
   b.setAttribute("aria-label", b.title);
 }
+let catalog = [];
+function updateCatalog() {
+  const local = files.get(active)?.imported;
+  source.catalog(local ? [] : catalog);
+  visual.catalog(local ? null : catalog);
+  preview.catalog(catalog, local);
+}
 const actions = mountActions(
   $("actions"),
   $("export"),
@@ -154,9 +183,8 @@ const actions = mountActions(
     return p.flags === 32768 ? p : null;
   },
   (rows) => {
-    source.catalog(rows);
-    visual.catalog(rows);
-    preview.catalog(rows);
+    catalog = rows;
+    updateCatalog();
     if (answer?.output || answer?.partial)
       preview.render(JSON.parse(answer.output ?? answer.partial), t);
   },
@@ -271,6 +299,7 @@ function load(name, position) {
     ($("visual").hidden
       ? 'message Main() {\n    text("Hello!")\n}'
       : "message Main() {\n}");
+  updateCatalog();
   source.restore(position);
   $("visual").scrollTop = 0;
   updateHistory();

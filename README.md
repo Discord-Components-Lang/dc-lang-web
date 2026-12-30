@@ -64,3 +64,7 @@ The browser saves your language, file, component and cursor. The logo opens the 
 [DC Lang Pages](.github/workflows/pages.yml) is manual. It needs readable sibling repositories under the same owner with compatible default branches. A normal run builds and tests the dist artifact. For an authorized release, select GitHub Actions as the Pages source and explicitly enable deploy on main. Relative resource URLs support the project prefix.
 
 [Apache License 2.0](LICENSE)
+
+## Import Discord JSON
+
+Choose **Import JSON** on the start screen or in the file menu. Paste a Components V2 message or modal, or open a UTF-8 JSON file (up to 1 MiB). Inspect the generated source and download it or create a separate editable file. Invalid input leaves the current document intact. Conversion runs locally in the WASM worker. Imported files use local previews without remote images. Preview parameters remain a separate input.
