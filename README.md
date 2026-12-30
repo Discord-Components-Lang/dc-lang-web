@@ -68,3 +68,5 @@ The browser saves your language, file, component and cursor. The logo opens the 
 ## Import Discord JSON
 
 Choose **Import JSON** on the start screen or in the file menu. Paste a Components V2 message or modal, or open a UTF-8 JSON file (up to 1 MiB). Inspect the generated source and download it or create a separate editable file. Invalid input leaves the current document intact. Conversion runs locally in the WASM worker. Imported files use local previews without remote images. Preview parameters remain a separate input.
+
+For editor exports with empty action sets, action_set_id becomes custom_id. Implement handlers in the bot. Nonempty actions cannot be imported.

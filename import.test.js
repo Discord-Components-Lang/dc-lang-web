@@ -57,6 +57,42 @@ export async function testImport(browser, url) {
       .first()
       .waitFor();
   }
+  await page.click("#file");
+  await page.click(".import-json:visible");
+  const editorExport = {
+    content: "",
+    tts: false,
+    variables: "expr",
+    embeds: [],
+    flags: 32768,
+    components: [
+      {
+        type: 1,
+        components: [
+          {
+            type: 2,
+            style: 2,
+            label: "",
+            emoji: { name: "go", id: "123", animated: false },
+            action_set_id: "42",
+          },
+        ],
+      },
+    ],
+    actions: { 42: { actions: [] } },
+  };
+  await page.fill("#import-dialog textarea", JSON.stringify(editorExport));
+  await page
+    .locator("#import-dialog")
+    .getByText(/custom_id="42"/)
+    .waitFor();
+  editorExport.actions["42"].actions.push({ type: 1 });
+  await page.fill("#import-dialog textarea", JSON.stringify(editorExport));
+  await page
+    .locator("#import-dialog")
+    .getByText(/actions.42.actions/)
+    .waitFor();
+  await page.click("#import-dialog .cancel");
   await page.context().setOffline(false);
   await page.route("https://example.invalid/**", (route) => route.abort());
   await page.route("https://cdn.discordapp.com/**", (route) => route.abort());
