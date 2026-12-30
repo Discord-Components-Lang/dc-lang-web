@@ -1,4 +1,4 @@
-import { mountVisual } from "./visual.jsx";
+import { draftHint, mountVisual } from "./visual.jsx";
 import { assistant } from "./assist";
 import { splitter } from "./split";
 import { toCanvas } from "html-to-image";
@@ -100,10 +100,11 @@ $("editor").addEventListener("keydown", (e) => {
 function mode(design) {
   $("design").setAttribute("aria-pressed", design);
   $("code").setAttribute("aria-pressed", !design);
-  $("source").hidden = $("emoji").hidden = $("cursor").hidden = design;
+  $("source").hidden = $("cursor").hidden = design;
   $("visual").hidden = $("history").hidden = !design;
   if (design) updateHistory();
   visual();
+  if (answer?.error) display(answer);
   if (!design) source.focus();
 }
 for (const id of ["design", "code"]) {
@@ -259,7 +260,9 @@ function load(name, position) {
   source.text =
     draft?.source ??
     sample?.source ??
-    'message Main() {\n    text("Hello!")\n}';
+    ($("visual").hidden
+      ? 'message Main() {\n    text("Hello!")\n}'
+      : "message Main() {\n}");
   source.restore(position);
   $("visual").scrollTop = 0;
   updateHistory();
@@ -430,7 +433,7 @@ function display(r) {
         focusSource();
       }
     : null;
-  const msg = code
+  const diagnostic = code
     ? code.code +
       " · " +
       (code.start.line + 1) +
@@ -439,6 +442,7 @@ function display(r) {
       " " +
       r.error
     : r.error;
+  const msg = (!$("visual").hidden && draftHint(r.error, t)) || diagnostic;
   check.replaceChildren(
     icon(r.error ? "TriangleAlert" : "CircleCheck"),
     msg || t("No issues|Ошибок нет"),

@@ -62,6 +62,16 @@
 .template > .group-line {
   margin-top: 0;
 }
+.component:has(> .group-line) {
+  background: #d7d9de0c;
+  border-radius: 8px;
+  padding: 0 4px 4px;
+  margin-bottom: 6px;
+}
+.component.template {
+  background: var(--card);
+  padding: 4px 8px 8px;
+}
 .component-body {
   margin-left: var(--indent);
 }
@@ -74,7 +84,7 @@
   left: calc(-1 * var(--indent) + 10px);
   top: 0;
   bottom: 12px;
-  border-left: 1px solid var(--line);
+  border-left: 1px solid #ffffff27;
 }
 .component-line:is(:hover, :focus-within, :has([data-state="open"])) {
   background: #ffffff06;
@@ -82,7 +92,11 @@
 .component[data-marker] {
   position: relative;
 }
-.component[data-marker]::after {
+.component[data-marker="inside"] {
+  background: #5865f229;
+  outline: 2px solid #8394ff;
+}
+.component:is([data-marker="before"], [data-marker="after"])::after {
   pointer-events: none;
   content: "";
   position: absolute;
@@ -93,6 +107,33 @@
 .component[data-marker="before"]::after {
   top: -1px;
   bottom: auto;
+}
+.empty-group {
+  border: 1px dashed #ffffff30;
+  border-radius: 6px;
+  color: var(--muted);
+  padding: 12px;
+  margin: 4px 4px 4px 0;
+  line-height: 1.45;
+}
+.move-picker {
+  margin: 4px 0 8px;
+  display: grid;
+  max-height: 180px;
+  overflow: auto;
+  padding: 4px;
+  background: var(--popup);
+  border-radius: 6px;
+}
+.move-picker button {
+  justify-content: start;
+  text-align: left;
+  color: #bec6ff;
+  overflow-wrap: anywhere;
+}
+.move-picker button:last-child,
+.move-picker span {
+  color: var(--muted);
 }
 .component-line .grip {
   width: 20px;
@@ -184,7 +225,7 @@
   min-width: 0;
   flex: 1;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
   gap: 8px 16px;
 }
 .block-field.wide {
@@ -381,7 +422,17 @@
 }
 @container (width < 400px) {
   #visual {
-    --indent: 12px;
+    --indent: 8px;
+  }
+  .component.template {
+    padding: 0 4px 4px;
+  }
+  #history button,
+  #emoji-trigger {
+    padding: 6px;
+  }
+  #mode button {
+    padding: 6px;
   }
   .component-body::before {
     display: none;
@@ -418,7 +469,7 @@
   .component-body {
   margin-left: 0;
 }
-@container (width < 300px) {
+@container (width < 350px) {
   .group-line {
     flex-wrap: wrap;
   }

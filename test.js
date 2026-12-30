@@ -329,6 +329,103 @@ try {
   );
   console.log("Visual editor, nested blocks and source round trip OK");
 
+  // Visual groups start empty, even when Discord requires children to render.
+  const group = (name) => visual.locator('[data-kind="' + name + '"]');
+  const addBlock = async (parent, name) => {
+    await group(parent)
+      .locator(":scope > .component-line .component-add")
+      .click();
+    await p.getByRole("menuitem", { name, exact: true }).click();
+  };
+  await edit(
+    "source",
+    'message Groups() {\n    text("Hello world!")\n    separator()\n}',
+  );
+  await check("Hello world!");
+  await p.click("#design");
+  const field = visual.locator("textarea").first();
+  await field.focus();
+  await field.evaluate((el) => el.setSelectionRange(6, 11));
+  await p.click("#emoji-trigger");
+  const picker = p.locator(".emoji-panel");
+  assert(Math.abs((await picker.boundingBox()).height - 468 * 1.05) < 1);
+  await p.selectOption(".emoji-bottom select", "unicode");
+  await p.fill(".emoji-panel input", "grinning");
+  await p.click('.emoji-panel [aria-label=":grinning:"]');
+  await p.keyboard.press("Escape");
+  assert.equal(await field.inputValue(), "Hello 😀!");
+  await check("Hello");
+  await addBlock("message", "Container");
+  await group("container").locator(".empty-group").waitFor();
+  await check("Add a block to “Container” to see the preview.");
+  assert.equal(await visual.locator("textarea").count(), 1);
+  const dragText = async (from, to) => {
+    const handle = group(from)
+      .locator(':scope > .component-body > [data-kind="text"] .grip')
+      .first();
+    await handle.dragTo(to);
+  };
+  await dragText("message", group("container").locator(".empty-group"));
+  await group("container").locator("textarea").waitFor();
+  await check("Hello");
+  await addBlock("message", "Section");
+  await group("section").locator(".empty-group").waitFor();
+  await dragText("container", group("section").locator(".fold"));
+  await group("section").locator("textarea").waitFor();
+  await group("container").locator(".empty-group").waitFor();
+  await p.click("#undo");
+  await group("container").locator("textarea").waitFor();
+  await p.click("#redo");
+  await group("section").locator("textarea").waitFor();
+  await addBlock("section", "Primary button");
+  await group("section").locator("select").waitFor();
+  await addBlock("container", "Accordion");
+  await group("collapsible").locator(".empty-group").waitFor();
+  await dragText("section", group("collapsible").locator(".empty-group"));
+  await visual.getByText("Create item and move").waitFor();
+  assert.equal(await group("item").count(), 0);
+  await visual.getByText("Create item and move").click();
+  await group("item").locator("textarea").waitFor();
+  await dragText("item", group("section").locator(".fold"));
+  await group("section").locator("textarea").waitFor();
+  await dragText("section", group("collapsible").locator(".fold").first());
+  await group("item").locator("textarea").waitFor();
+  // Invalid targets cannot consume the block.
+  await addBlock("message", "Action row");
+  await group("action_row").locator(".empty-group").waitFor();
+  await dragText("item", group("action_row").locator(".empty-group"));
+  assert.equal(
+    await group("item").locator("textarea").inputValue(),
+    "Hello 😀!",
+  );
+  await p.setViewportSize({ width: 375, height: 812 });
+  await group("text").locator(".component-more").click();
+  await p.getByRole("menuitem", { name: "Move to…" }).click();
+  await visual
+    .locator(".move-picker")
+    .getByText("Groups / Section", { exact: true })
+    .click();
+  await group("section").locator("textarea").waitFor();
+  await addBlock("item", "Text");
+  await group("item").locator("textarea").waitFor();
+  await addBlock("action_row", "Secondary button");
+  await check("Hello");
+  await p.setViewportSize({ width: 1440, height: 800 });
+  await p.click("#code");
+  const moved = (await download("dc", "LevelUp")).toString();
+  assert.equal(moved.split('text("Hello 😀!")').length, 2);
+  assert.match(
+    moved,
+    /section \{\s+primary\("Button", "primary1"\)\s+text\("Hello 😀!"\)\s+\}/,
+  );
+  assert.match(
+    moved,
+    /collapsible \{\s+item\("Details"\) \{\s+text\("New text"\)/,
+  );
+  console.log(
+    "Empty groups, cross-level moves, mobile destinations and emoji insertion OK",
+  );
+
   await p.mouse.move(720, 350);
   await p.mouse.down();
   await p.mouse.move(864, 350, { steps: 5 });

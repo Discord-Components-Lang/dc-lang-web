@@ -51,6 +51,7 @@ export function outline(text, ranges) {
       const logic = ["if", "for", "else"].includes(name);
       const child = {
         first,
+        parent: node,
         name,
         logic,
         context: logic ? node.context : kind(name),
@@ -91,43 +92,27 @@ function snippet(name, text, t) {
   while (text.includes('"' + name + n + '"')) n++;
   const id = '"' + name + n + '"';
   const label = JSON.stringify(t("Button|Кнопка"));
-  const body = 'text("' + t("New text|Новый текст") + '")';
-  const option = 'option("' + t("Option|Вариант") + '", ' + id + ")";
-  const details = JSON.stringify(t("Details|Подробнее"));
-  const menu = JSON.stringify(t("Menu|Меню"));
   const url = '"https://example.com/image.png"';
   const samples = {
-    text: body,
-    container: 'container(color=hex("#5865F2")) {\n    ' + body + "\n}",
-    action_row: "action_row {\n    primary(" + label + ", " + id + ")\n}",
-    section:
-      "section {\n    " + body + "\n    primary(" + label + ", " + id + ")\n}",
+    text: 'text("' + t("New text|Новый текст") + '")',
+    container: 'container(color=hex("#5865F2"))',
     link: "link(" + label + ', "https://example.com")',
     thumbnail: "thumbnail(" + url + ")",
-    media_gallery: "media_gallery {\n    media(" + url + ")\n}",
     media: "media(" + url + ")",
     file: 'file("attachment://file.png")',
-    label: 'label("' + t("Question|Вопрос") + '") { short(' + id + ") }",
-    option,
-    collapsible: "collapsible {\n    item(" + details + ") { " + body + " }\n}",
-    item: "item(" + details + ") { " + body + " }",
-    overflow_menu:
-      "overflow_menu { group(" +
-      menu +
-      ") { menu_action_item(" +
-      label +
-      ", " +
-      id +
-      ") } }",
-    group:
-      "group(" + menu + ") { menu_action_item(" + label + ", " + id + ") }",
+    label: 'label("' + t("Question|Вопрос") + '")',
+    item: 'item("' + t("Details|Подробнее") + '")',
+    group: 'group("' + t("Menu|Меню") + '")',
+    option: 'option("' + t("Option|Вариант") + '", ' + id + ")",
     menu_action_item: "menu_action_item(" + label + ", " + id + ")",
   };
-  if (samples[name]) return samples[name];
-  if (buttons.includes(name)) return name + "(" + label + ", " + id + ")";
-  if (components[kind(name)].children.includes("option"))
-    return name + "(" + id + ") { " + option + " }";
-  return name + "(" + (name === "separator" ? "" : id) + ")";
+  const { children, fields } = components[kind(name)];
+  if (buttons.includes(name) && name !== "link")
+    return name + "(" + label + ", " + id + ")";
+  const head =
+    samples[name] ??
+    (fields.includes("custom_id") ? name + "(" + id + ")" : name);
+  return head + (children.length ? " {\n}" : name === "separator" ? "()" : "");
 }
 
 export function childOptions({ context, children, logic }) {
@@ -153,7 +138,17 @@ export function childOptions({ context, children, logic }) {
       if (texts < children.length) options = ["text"];
       if (texts >= 3) options = options.filter((c) => c !== "text");
     }
-    if (context === "media_gallery" && children.length >= 10) options = [];
+    if (
+      [
+        "media_gallery",
+        "collapsible",
+        "radio_group",
+        "checkbox_group",
+      ].includes(context) &&
+      children.length >= 10
+    )
+      options = [];
+    if (context === "string_select" && children.length >= 25) options = [];
   }
   return options;
 }
@@ -164,26 +159,43 @@ export function removal(text, node) {
   const whole = !text.slice(line, start).trim() && text[end] === "\n";
   return { from: whole ? line : start, to: whole ? end + 1 : end, insert: "" };
 }
-export function addition(text, node, name, t) {
-  const end = node.last.from;
+function indentAt(text, at) {
+  return text.slice(text.lastIndexOf("\n", at - 1) + 1, at).match(/^[ \t]*/)[0];
+}
+
+function insertion(text, parent, index) {
+  const end = parent.children[index]?.first.from ?? parent.last.from;
   const line = text.lastIndexOf("\n", end - 1) + 1;
-  const indent = text
-    .slice(text.lastIndexOf("\n", node.first.from - 1) + 1)
-    .match(/^\s*/)[0];
-  const pad = indent + "    ";
-  const value = snippet(name, text, t).replaceAll("\n", "\n" + pad);
+  const base = indentAt(text, parent.first.from);
+  const existing = parent.children.find(
+    (c) => indentAt(text, c.first.from).length > base.length,
+  );
+  const pad = existing
+    ? indentAt(text, existing.first.from)
+    : base + (base.includes("\t") ? "\t" : "    ");
   const inline = !!text.slice(line, end).trim();
   const from = inline ? end : line;
   const prefix = (inline ? "\n" : "") + pad;
+  const suffix =
+    "\n" + (inline ? (index < parent.children.length ? pad : base) : "");
+  return { from, pad, prefix, suffix };
+}
+export function addition(text, node, name, t) {
+  const { from, pad, prefix, suffix } = insertion(
+    text,
+    node,
+    node.children.length,
+  );
+  const value = snippet(name, text, t).replaceAll("\n", "\n" + pad);
   return {
     from,
     to: from,
-    insert: prefix + value + "\n" + (inline ? indent : ""),
+    insert: prefix + value + suffix,
     focus: from + prefix.length,
   };
 }
 
-// Move among siblings only. Keep the gaps, including comments, in their original slots.
+// Reorder siblings. Keep the gaps, including comments, in their original slots.
 export function reorder(text, siblings, start, end) {
   const first = Math.min(start, end);
   const slots = siblings.slice(first, Math.max(start, end) + 1);
@@ -199,5 +211,98 @@ export function reorder(text, siblings, start, end) {
     positions.set(node, from + insert.length);
     insert += text.slice(node.first.from, node.last.to);
   });
-  return { from, to, insert, focus: positions.get(siblings[start]), positions };
+  function mapPosition(pos) {
+    for (const [node, offset] of positions)
+      if (pos >= node.first.from && pos < node.last.to)
+        return offset + pos - node.first.from;
+  }
+  return {
+    from,
+    to,
+    insert,
+    focus: positions.get(siblings[start]),
+    mapPosition,
+  };
+}
+
+// A section has separate limits for text and accessories. The same rules
+// apply to the Add menu, a keyboard move and a drop into a different group.
+export function accepts(parent, node) {
+  if (
+    !parent?.children ||
+    node.logic ||
+    !node.parent ||
+    (parent.first.from >= node.first.from && parent.first.from < node.last.to)
+  )
+    return false;
+  if (node.parent === parent) return true;
+  return childOptions(parent).includes(
+    node.name === "premium" ? "primary" : node.name,
+  );
+}
+
+// Move a complete source range in one undo step. Only adjust indentation at
+// line starts outside literals, leaving multiline strings and escapes intact.
+export function transfer(
+  text,
+  tokens,
+  node,
+  parent,
+  index,
+  t,
+  newItem = false,
+) {
+  if (newItem) {
+    if (
+      parent.name !== "collapsible" ||
+      !childOptions(parent).includes("item") ||
+      !components.item.children.includes(node.context)
+    )
+      return;
+  } else if (!accepts(parent, node)) return;
+  if (parent === node.parent) {
+    const start = parent.children.indexOf(node);
+    return reorder(text, parent.children, start, index - Number(start < index));
+  }
+  if (parent.children[index]?.name === "else") return;
+  const cut = removal(text, node);
+  const { from: at, pad, prefix, suffix } = insertion(text, parent, index);
+  const oldPad = indentAt(text, node.first.from);
+  const nextPad = newItem ? pad + "    " : pad;
+  const open = newItem
+    ? 'item("' + t("Details|Подробнее") + '") {\n' + nextPad
+    : "";
+  const close = newItem ? "\n" + pad + "}" : "";
+  const raw = text.slice(node.first.from, node.last.to);
+  const spans = tokens.filter(
+    (tok) =>
+      tok.from >= node.first.from &&
+      tok.to <= node.last.to &&
+      tok.value.includes("\n"),
+  );
+  const value = raw.replace(/\n([ \t]*)/g, (line, spaces, offset) => {
+    const pos = node.first.from + offset;
+    if (spans.some((tok) => tok.from < pos && pos < tok.to)) return line;
+    return (
+      "\n" +
+      nextPad +
+      (spaces.startsWith(oldPad) ? spaces.slice(oldPad.length) : spaces)
+    );
+  });
+  const put = prefix + open + value + close + suffix;
+  const before = at < cut.from;
+  const focus =
+    at + prefix.length + open.length - (before ? 0 : cut.to - cut.from);
+  const from = before ? at : cut.from;
+  const to = before ? cut.to : at;
+  const insert = before
+    ? put + text.slice(at, cut.from)
+    : text.slice(cut.to, at) + put;
+  // Preserve collapsed groups in the gap between the removal and insertion.
+  function mapPosition(pos) {
+    if (pos === node.first.from) return focus;
+    if (pos >= cut.from && pos < cut.to) return null;
+    return pos + (before ? put.length : cut.from - cut.to);
+  }
+  return { from, to, insert, focus, mapPosition };
 }

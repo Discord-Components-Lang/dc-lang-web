@@ -837,6 +837,8 @@ article summary {
   height: 20px;
 }
 .emoji-panel {
+  /* Search, footer and borders take 108px. Grow the entire picker by 5%. */
+  height: calc((min(360px, 48vh) + 108px) * 1.05);
   width: min(410px, calc(100vw - 16px));
   max-height: var(--radix-popover-content-available-height);
   display: flex;
@@ -855,7 +857,7 @@ article summary {
 .emoji-body {
   display: flex;
   min-height: 110px;
-  height: min(360px, 48vh);
+  flex: 1;
   border-block: 1px solid var(--line);
 }
 .emoji-groups {

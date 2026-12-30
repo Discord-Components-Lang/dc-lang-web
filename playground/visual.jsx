@@ -7,13 +7,22 @@ import {
   CodeXml,
   Ellipsis,
   GripVertical,
+  FolderInput,
   Plus,
   Trash2,
 } from "lucide";
 import * as Menu from "@radix-ui/react-dropdown-menu";
 import { Icon } from "./icon";
 import { Button, DropdownMenuContent } from "./ui.jsx";
-import { outline, childOptions, addition, removal, reorder } from "./blocks";
+import {
+  outline,
+  childOptions,
+  addition,
+  removal,
+  reorder,
+  accepts,
+  transfer,
+} from "./blocks";
 import schema from "../../dc-lang-rust/crates/core/schema.json";
 import "./visual.css";
 
@@ -51,11 +60,30 @@ const names = {
   checkbox: "Checkbox|Флажок",
   color_picker: "Color picker|Выбор цвета",
   collapsible: "Accordion|Раскрывающийся список",
-  item: "Item|Элемент",
+  item: "Item|Пункт",
   overflow_menu: "Menu|Меню",
   group: "Group|Группа",
   menu_action_item: "Action|Действие",
 };
+// An empty group is an editable draft. Keep the compiler diagnostic in Code.
+export function draftHint(error, t) {
+  if (!error) return;
+  if (error === "empty template")
+    return t(
+      "Add a block to preview this template.|Добавьте блок, чтобы увидеть превью.",
+    );
+  const name = error.match(/^unexpected or missing children for (\w+)$/)?.[1];
+  if (name && Object.hasOwn(names, name))
+    return (
+      t("Add a block to “|Добавьте содержимое в блок «") +
+      t(names[name]) +
+      t("” to see the preview.|», чтобы увидеть превью.")
+    );
+  if (error.endsWith("section: missing accessory"))
+    return t(
+      "Add a button, menu or thumbnail to the section.|Добавьте в секцию кнопку, меню или миниатюру.",
+    );
+}
 const buttonNames = {
   primary: "Primary button|Основная кнопка",
   secondary: "Secondary button|Вторичная кнопка",
@@ -194,28 +222,30 @@ function Builder({
     (target || row).scrollIntoView({ block: "nearest" });
   }, [focus, select]);
   const drag = React.useRef(null);
+  const [picker, setPicker] = React.useState(null);
   const [marker, setMarker] = React.useState(null);
   function clearDrag() {
     drag.current = null;
     setMarker(null);
   }
-  function replace(change, expand) {
+  function replace(change, expand, select = false) {
     if (!change) return;
-    const { from, to, insert, positions, focus } = change;
+    const { from, to, insert, mapPosition, focus } = change;
     const next = new Set();
+    const reveal = new Set();
+    for (let n = expand; n; n = n.parent) reveal.add(n.first);
     for (const token of closed) {
-      if (token === expand) continue;
+      if (reveal.has(token)) continue;
       if (token.from < from) next.add(token.from);
       else if (token.from >= to)
         next.add(token.from + insert.length - (to - from));
-      else if (positions) {
-        for (const [node, offset] of positions)
-          if (token.from >= node.first.from && token.from < node.last.to)
-            next.add(offset + token.from - node.first.from);
+      else if (mapPosition) {
+        const pos = mapPosition(token.from);
+        if (pos != null) next.add(pos);
       }
     }
     source.replace(from, to, insert);
-    refresh({ folded: next, focus, select: !!expand });
+    refresh({ folded: next, focus, select });
   }
   // Literal edits leave the tree intact, including focus and caret in the active field.
   function edit(token, value) {
@@ -323,6 +353,147 @@ function Builder({
       </Tag>
     );
   }
+  function place(
+    node,
+    parent,
+    index = parent.children.length,
+    newItem = false,
+  ) {
+    const change = transfer(
+      source.text,
+      tokens,
+      node,
+      parent,
+      index,
+      t,
+      newItem,
+    );
+    replace(change, parent, false);
+  }
+
+  // A collapsible contains named items. Never invent one on a normal drop.
+  function intoList(node, list) {
+    return (
+      list.name === "collapsible" &&
+      components.item.children.includes(node.context)
+    );
+  }
+  function dropZone(target, insideOnly = false) {
+    function destination(event) {
+      const node = drag.current;
+      if (!node || node === target) return;
+      const rect = event.currentTarget.getBoundingClientRect();
+      const y = (event.clientY - rect.top) / rect.height;
+      if (
+        insideOnly ||
+        !target.parent ||
+        (target.children && y >= 0.22 && y <= 0.78)
+      ) {
+        if (accepts(target, node) || intoList(node, target))
+          return { target, where: "inside", parent: target };
+        return;
+      }
+      const parent = target.parent;
+      if (!accepts(parent, node)) return;
+      const after = y >= 0.5;
+      const index = parent.children.indexOf(target) + Number(after);
+      if (parent.children[index]?.name === "else") return;
+      if (node.parent === parent) {
+        const start = parent.children.indexOf(node);
+        const end = index - Number(start < index);
+        if (
+          start === end ||
+          parent.children
+            .slice(Math.min(start, end), Math.max(start, end) + 1)
+            .some((n) => n.logic)
+        )
+          return;
+      }
+      return { target, parent, index, where: after ? "after" : "before" };
+    }
+    return {
+      onDragOver(e) {
+        if (!drag.current) return;
+        e.preventDefault();
+        const dest = destination(e);
+        e.dataTransfer.dropEffect = dest ? "move" : "none";
+        if (dest?.target !== marker?.target || dest?.where !== marker?.where)
+          setMarker(dest);
+      },
+      onDragLeave(e) {
+        if (!e.currentTarget.contains(e.relatedTarget)) setMarker(null);
+      },
+      onDrop(e) {
+        const node = drag.current;
+        if (!node) return;
+        e.preventDefault();
+        const dest = destination(e);
+        clearDrag();
+        if (!dest) return;
+        const { parent, index } = dest;
+        if (intoList(node, parent)) {
+          const items = parent.children.filter((c) => c.name === "item");
+          if (items.length === 1) place(node, items[0]);
+          else setPicker({ at: parent, node, list: parent });
+        } else place(node, parent, index);
+      },
+    };
+  }
+  function movePicker({ node, list }) {
+    const destinations = [];
+    function visit(parent, path) {
+      if (!parent.children || parent === node) return;
+      const label = parent.logic
+        ? parent.title
+        : parent.parent
+          ? t(names[parent.name] ?? parent.name)
+          : parent.title;
+      const siblings =
+        parent.parent?.children.filter((c) => c.name === parent.name) || [];
+      const number =
+        siblings.length > 1 ? " " + (siblings.indexOf(parent) + 1) : "";
+      const title =
+        parent.name === "item" && parent.fields.length
+          ? " " + valueOf(parent.fields[0])
+          : "";
+      const here = path.concat(label + number + title);
+      if (parent !== node.parent && accepts(parent, node))
+        destinations.push({ parent, label: here.join(" / ") });
+      if (intoList(node, parent) && childOptions(parent).includes("item")) {
+        const create = t("Create item and move|Создать пункт и перенести");
+        destinations.push({
+          parent,
+          label: list ? create : here.join(" / ") + " / " + create,
+          newItem: true,
+        });
+      }
+      for (const child of parent.children) visit(child, here);
+    }
+    for (const root of list ? [list] : roots) visit(root, []);
+    return (
+      <div
+        className="move-picker"
+        role="group"
+        aria-label={t("Move to…|Переместить в…")}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") setPicker(null);
+        }}
+      >
+        {destinations.length === 0 && (
+          <span>{t("No compatible groups|Нет подходящих групп")}</span>
+        )}
+        {destinations.map(({ parent, label, newItem }, i) => (
+          <button
+            key={i}
+            onClick={() => place(node, parent, parent.children.length, newItem)}
+          >
+            {label}
+          </button>
+        ))}
+        <button onClick={() => setPicker(null)}>{t("Cancel|Отмена")}</button>
+      </div>
+    );
+  }
   function block(node, index, siblings) {
     const { name, children, first, logic } = node;
     const template = siblings === roots;
@@ -357,68 +528,26 @@ function Builder({
       setClosed(next);
     }
     const editCode = () => openCode(first.from, node.last.to);
-    function destination(event) {
-      const from = drag.current;
-      if (
-        !from ||
-        from.siblings !== siblings ||
-        from.index === index ||
-        !movable
-      )
-        return;
-      const rect = event.currentTarget.getBoundingClientRect();
-      const after = event.clientY > rect.top + rect.height / 2;
-      const to = index + Number(after) - Number(from.index < index);
-      if (
-        to === from.index ||
-        siblings
-          .slice(Math.min(from.index, to), Math.max(from.index, to) + 1)
-          .some((n) => n.logic)
-      )
-        return;
-      return { node, after, to };
-    }
     return (
       <div
         key={index}
         className={"component" + (template ? " template" : "")}
         ref={focus === first.from ? active : null}
-        data-marker={
-          marker?.node === node
-            ? marker.after
-              ? "after"
-              : "before"
-            : undefined
-        }
+        data-marker={marker?.target === node ? marker.where : undefined}
+        data-kind={name}
       >
         <div
           className={"component-line" + (children ? " group-line" : "")}
-          onDragOver={(e) => {
-            const dest = destination(e);
-            if (!drag.current) return;
-            e.preventDefault();
-            e.dataTransfer.dropEffect = dest ? "move" : "none";
-            if (dest?.node !== marker?.node || dest?.after !== marker?.after)
-              setMarker(dest);
-          }}
-          onDragLeave={(e) => {
-            if (!e.currentTarget.contains(e.relatedTarget)) setMarker(null);
-          }}
-          onDrop={(e) => {
-            if (!drag.current) return;
-            e.preventDefault();
-            const dest = destination(e);
-            if (dest) move(drag.current.index, dest.to);
-            clearDrag();
-          }}
+          {...dropZone(node)}
         >
-          {(up || down) && (
+          {movable && (
             <span
               className="grip"
               draggable
               title={t("Drag to move|Перетащите для перемещения")}
               onDragStart={(e) => {
-                drag.current = { index, siblings };
+                drag.current = node;
+                setPicker(null);
                 e.dataTransfer.effectAllowed = "move";
                 e.dataTransfer.setData("application/x-dc-block", String(index));
                 e.dataTransfer.setDragImage(
@@ -482,7 +611,7 @@ function Builder({
                   key={o}
                   title={t(buttonNames[o] ?? names[o] ?? o)}
                   onSelect={() =>
-                    replace(addition(source.text, node, o, t), first)
+                    replace(addition(source.text, node, o, t), node, true)
                   }
                 />
               ))}
@@ -501,6 +630,11 @@ function Builder({
                 title={t("Move down|Вниз")}
                 disabled={!down}
                 onSelect={() => move(index, index + 1)}
+              />
+              <Command
+                icon={FolderInput}
+                title={t("Move to…|Переместить в…")}
+                onSelect={() => setPicker({ at: node, node })}
               />
               <Command
                 icon={CodeXml}
@@ -524,10 +658,26 @@ function Builder({
             </button>
           )}
         </div>
+        {picker?.at === node && movePicker(picker)}
         {children && !collapsed && (
           <div className="component-body">
             {!inlineColor && fields}
             {children.map(block)}
+            {!children.length && (
+              <div className="empty-group" {...dropZone(node, true)}>
+                {name === "collapsible"
+                  ? t(
+                      "Add an item or drop a block here|Добавьте пункт или перенесите сюда блок",
+                    )
+                  : name === "section"
+                    ? t(
+                        "Add text and a button, menu or thumbnail|Нужны текст и кнопка, меню или миниатюра",
+                      )
+                    : t(
+                        "Add or drop a block here|Добавьте или перенесите сюда блок",
+                      )}
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -585,14 +735,8 @@ export function mountVisual(element, source, getRanges, t, openCode) {
           {!text.trim() ? (
             <Button
               onClick={() => {
-                source.replace(
-                  0,
-                  0,
-                  'message Main() {\n    text("' +
-                    t("Hello!|Привет!") +
-                    '")\n}',
-                );
-                refresh({ focus: 0, select: true });
+                source.replace(0, 0, "message Main() {\n}");
+                refresh({ focus: 0 });
               }}
             >
               <Icon paths={Plus} />

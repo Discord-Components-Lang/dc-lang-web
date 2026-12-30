@@ -51,8 +51,30 @@ function Art({ item }) {
   const url = item.url || emojiSource(item.char);
   return url ? <img alt="" src={url} loading="lazy" /> : item.char;
 }
+// Capture the selection before the popover moves focus to its search box.
+function insertionTarget(source) {
+  if (source.focused) return source;
+  const field = document.activeElement;
+  if (
+    !field?.matches("#visual textarea, #visual .block-field input:not([type])")
+  )
+    return null;
+  let start = field.selectionStart,
+    end = field.selectionEnd;
+  return {
+    insert(text) {
+      if (!field.isConnected) return;
+      field.setRangeText(text, start, end, "end");
+      start = end = field.selectionEnd;
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    },
+    focus() {
+      field.focus();
+    },
+  };
+}
 export function EmojiPicker({ t, notice, custom = [], source }) {
-  const insert = React.useRef(false);
+  const target = React.useRef(null);
   const [group, select] = React.useState(0);
   const [query, filter] = React.useState("");
   const [alias, format] = React.useState(false);
@@ -81,7 +103,7 @@ export function EmojiPicker({ t, notice, custom = [], source }) {
   const selected = hover || rows[0];
   async function copy(item) {
     const text = item.code || (alias ? ":" + item.name + ":" : item.char);
-    if (insert.current) source.insert(text);
+    target.current?.insert(text);
     try {
       await navigator.clipboard.writeText(text);
       notice("Emoji copied|Эмодзи скопирован");
@@ -100,10 +122,10 @@ export function EmojiPicker({ t, notice, custom = [], source }) {
       <Popover.Trigger
         id="emoji-trigger"
         onPointerDown={() => {
-          insert.current = source.focused;
+          target.current = insertionTarget(source);
         }}
         onKeyDown={() => {
-          insert.current = false;
+          target.current = null;
         }}
         title={t("Emoji|Эмодзи")}
         aria-label={t("Emoji|Эмодзи")}
@@ -114,10 +136,10 @@ export function EmojiPicker({ t, notice, custom = [], source }) {
         <Popover.Content
           className="emoji-panel"
           onCloseAutoFocus={(event) => {
-            if (insert.current) {
+            if (target.current) {
               event.preventDefault();
-              source.focus();
-              insert.current = false;
+              target.current.focus();
+              target.current = null;
             }
           }}
           align="end"
