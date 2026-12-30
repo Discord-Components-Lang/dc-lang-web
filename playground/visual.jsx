@@ -1,0 +1,615 @@
+import * as React from "react";
+import { createRoot } from "react-dom/client";
+import {
+  ChevronDown,
+  ChevronUp,
+  ChevronRight,
+  CodeXml,
+  Ellipsis,
+  GripVertical,
+  Plus,
+  Trash2,
+} from "lucide";
+import * as Menu from "@radix-ui/react-dropdown-menu";
+import { Icon } from "./icon";
+import { Button, DropdownMenuContent } from "./ui.jsx";
+import { outline, childOptions, addition, removal, reorder } from "./blocks";
+import schema from "../../dc-lang-rust/crates/core/schema.json";
+import "./visual.css";
+
+const { components, buttons, inputs } = schema;
+const names = {
+  message: "Message|Сообщение",
+  modal: "Form|Форма",
+  container: "Container|Контейнер",
+  text: "Text|Текст",
+  separator: "Divider|Разделитель",
+  action_row: "Action row|Кнопки и меню",
+  primary: "Primary|Основная",
+  secondary: "Secondary|Вторичная",
+  success: "Success|Успех",
+  danger: "Danger|Опасность",
+  link: "Link|Ссылка",
+  premium: "Purchase|Покупка",
+  label: "Field|Поле",
+  short: "Single line|Одна строка",
+  paragraph: "Paragraph|Абзац",
+  section: "Section|Секция",
+  thumbnail: "Thumbnail|Миниатюра",
+  media_gallery: "Gallery|Галерея",
+  media: "Media|Медиа",
+  file: "File|Файл",
+  option: "Option|Вариант",
+  string_select: "Dropdown|Список",
+  user_select: "Users|Пользователи",
+  role_select: "Roles|Роли",
+  channel_select: "Channels|Каналы",
+  mentionable_select: "Users and roles|Люди и роли",
+  file_upload: "File upload|Загрузка файла",
+  radio_group: "Single choice|Один вариант",
+  checkbox_group: "Multiple choice|Несколько вариантов",
+  checkbox: "Checkbox|Флажок",
+  color_picker: "Color picker|Выбор цвета",
+  collapsible: "Accordion|Раскрывающийся список",
+  item: "Item|Элемент",
+  overflow_menu: "Menu|Меню",
+  group: "Group|Группа",
+  menu_action_item: "Action|Действие",
+};
+const buttonNames = {
+  primary: "Primary button|Основная кнопка",
+  secondary: "Secondary button|Вторичная кнопка",
+  success: "Success button|Кнопка подтверждения",
+  danger: "Danger button|Кнопка опасного действия",
+  link: "Link button|Кнопка-ссылка",
+};
+const labels = {
+  title: "Title|Название",
+  content: names.text,
+  custom_id: "ID",
+  style: "Style|Стиль",
+  color: "Color|Цвет",
+  description: "Description|Описание",
+  value: "Value|Значение",
+  emoji: "Emoji|Эмодзи",
+  url: "URL",
+  sku_id: "SKU",
+  size: "Size|Размер",
+  spoiler: "Spoiler|Спойлер",
+  divider: "Show divider|Показывать линию",
+  spacing: "Spacing|Отступ",
+  disabled: "Disabled|Отключено",
+  required: "Required|Обязательно",
+  placeholder: "Placeholder|Подсказка",
+  min_values: "Min. choices|Минимум",
+  max_values: "Max. choices|Максимум",
+  min_length: "Min. length|Мин. длина",
+  max_length: "Max. length|Макс. длина",
+  default: "Default|По умолчанию",
+  expanded: "Expanded|Раскрыто",
+  file_types: "File types|Типы файлов",
+  channel_types: "Channel types|Типы каналов",
+  default_values: "Defaults|По умолчанию",
+};
+function stringValue(raw) {
+  // Some DC Lang escapes, such as a literal dollar, are not JSON escapes.
+  if (!raw.startsWith('"')) return;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return;
+  }
+}
+const colorLiteral = /^hex\("#[\da-f]{6}"\)$/i;
+const styles = buttons.filter((b) => !["link", "premium"].includes(b));
+
+function ColorField({ token, commit, t }) {
+  const value = token.value.slice(1, -1);
+  const [hex, setHex] = React.useState(value);
+  function update(next) {
+    setHex(next);
+    if (/^#[\da-f]{6}$/i.test(next) && next !== value) commit(next);
+  }
+  return (
+    <span className="block-color">
+      <input
+        type="color"
+        aria-label={t(labels.color)}
+        value={value}
+        onChange={(e) => update(e.target.value.toUpperCase())}
+      />
+      <input
+        type="text"
+        aria-label="HEX"
+        spellCheck={false}
+        value={hex}
+        maxLength={7}
+        onChange={(e) =>
+          update(e.target.value.replace(/^([\da-f]{6})$/i, "#$1"))
+        }
+        onBlur={() => setHex(token.value.slice(1, -1))}
+      />
+    </span>
+  );
+}
+
+function BlockMenu({ title, add, children }) {
+  return (
+    <Menu.Root modal={false}>
+      <Menu.Trigger
+        className={add ? "component-add" : "component-more"}
+        aria-label={title}
+        title={title}
+      >
+        <Icon paths={add ? Plus : Ellipsis} />
+        {add && <span>{add}</span>}
+      </Menu.Trigger>
+      <DropdownMenuContent
+        className="block-menu"
+        align="end"
+        collisionPadding={8}
+      >
+        {children}
+      </DropdownMenuContent>
+    </Menu.Root>
+  );
+}
+function Command({ icon, title, disabled, onSelect }) {
+  return (
+    <Menu.Item
+      data-slot="dropdown-menu-item"
+      disabled={disabled}
+      onSelect={onSelect}
+    >
+      {icon && <Icon paths={icon} />}
+      {title}
+    </Menu.Item>
+  );
+}
+
+function Builder({
+  source,
+  model,
+  t,
+  refresh,
+  openCode,
+  folded,
+  focus,
+  select,
+}) {
+  const { tokens, roots } = model;
+  const [closed, setClosed] = React.useState(
+    () => new Set(tokens.filter((tok) => folded?.has(tok.from))),
+  );
+  // Restore focus once after a structural change, never during a drag or a fold.
+  const active = React.useRef(null);
+  React.useLayoutEffect(() => {
+    const row = active.current;
+    if (!row) return;
+    const target =
+      (select && row.querySelector("textarea,input:not([type])")) ||
+      row.querySelector("select,.component-more,.fold");
+    target?.focus({ preventScroll: true });
+    if (select) target?.select?.();
+    (target || row).scrollIntoView({ block: "nearest" });
+  }, [focus, select]);
+  const drag = React.useRef(null);
+  const [marker, setMarker] = React.useState(null);
+  function clearDrag() {
+    drag.current = null;
+    setMarker(null);
+  }
+  function replace(change, expand) {
+    if (!change) return;
+    const { from, to, insert, positions, focus } = change;
+    const next = new Set();
+    for (const token of closed) {
+      if (token === expand) continue;
+      if (token.from < from) next.add(token.from);
+      else if (token.from >= to)
+        next.add(token.from + insert.length - (to - from));
+      else if (positions) {
+        for (const [node, offset] of positions)
+          if (token.from >= node.first.from && token.from < node.last.to)
+            next.add(offset + token.from - node.first.from);
+      }
+    }
+    source.replace(from, to, insert);
+    refresh({ folded: next, focus, select: !!expand });
+  }
+  // Literal edits leave the tree intact, including focus and caret in the active field.
+  function edit(token, value) {
+    const delta = value.length - token.value.length;
+    source.replace(token.from, token.to, value);
+    token.value = value;
+    token.to += delta;
+    for (const next of tokens)
+      if (next.from > token.from) {
+        next.from += delta;
+        next.to += delta;
+      }
+  }
+  function valueOf({ first, eq, last }) {
+    return source.slice(eq ? eq.to : first.from, last.to).trim();
+  }
+  function field(node, spec, index) {
+    const { first, eq, last } = spec;
+    const { name, context } = node;
+    const key = eq
+      ? first.value
+      : name === "link" && index === 1
+        ? "url"
+        : name === "premium"
+          ? "sku_id"
+          : components[context].fields[index] || first.value;
+    const raw = last.value;
+    const value = valueOf(spec);
+    const parameter =
+      name === "message" ||
+      (name === "modal" && !["title", "custom_id"].includes(key));
+    const label = parameter
+      ? key
+      : t(
+          context === "button" && key === "title"
+            ? names.text
+            : Object.hasOwn(labels, key)
+              ? labels[key]
+              : key,
+        );
+    let control = (
+      <button
+        type="button"
+        className="expression"
+        title={t("Edit in code|Изменить в коде")}
+        onClick={() => openCode(first.from, last.to)}
+      >
+        <code>{value}</code>
+        <Icon paths={CodeXml} />
+      </button>
+    );
+    const literal = value === raw ? stringValue(raw) : undefined;
+    if (typeof literal === "string") {
+      const Input =
+        name === "text" || literal.includes("\n") ? "textarea" : "input";
+      control = (
+        <Input
+          rows={1}
+          defaultValue={literal}
+          onChange={(e) => edit(last, JSON.stringify(e.target.value))}
+        />
+      );
+    } else if (value === raw && ["true", "false"].includes(raw)) {
+      control = (
+        <input
+          type="checkbox"
+          defaultChecked={raw === "true"}
+          onChange={(e) => edit(last, String(e.target.checked))}
+        />
+      );
+    } else if (value === raw && /^\d+$/.test(raw)) {
+      control = (
+        <input
+          type="number"
+          min="0"
+          defaultValue={raw}
+          onChange={(e) => {
+            if (/^\d+$/.test(e.target.value)) edit(last, e.target.value);
+          }}
+          onBlur={(e) => (e.target.value = last.value)}
+        />
+      );
+    } else if (colorLiteral.test(value)) {
+      const color = tokens[tokens.indexOf(last) - 1];
+      control = (
+        <ColorField
+          token={color}
+          t={t}
+          commit={(next) => edit(color, JSON.stringify(next))}
+        />
+      );
+    }
+    const Tag = control.type === ColorField ? "div" : "label";
+    return (
+      <Tag
+        className={
+          control.type === "button" && value.length > 16
+            ? "block-field wide"
+            : "block-field"
+        }
+        key={index}
+      >
+        <span title={key}>{label}</span>
+        {control}
+      </Tag>
+    );
+  }
+  function block(node, index, siblings) {
+    const { name, children, first, logic } = node;
+    const template = siblings === roots;
+    const title = logic ? node.title : t(names[name] ?? name);
+    const options = childOptions(node);
+    const variants = styles.includes(name)
+      ? styles
+      : inputs.includes(name)
+        ? inputs
+        : null;
+    const movable = !template && !logic;
+    const up = movable && index > 0 && !siblings[index - 1].logic;
+    const down =
+      movable && index + 1 < siblings.length && !siblings[index + 1].logic;
+    const collapsed = closed.has(first);
+    const fields = node.fields?.length ? (
+      <div className="block-fields">
+        {node.fields.map((f, i) => field(node, f, i))}
+      </div>
+    ) : null;
+    const inlineColor =
+      name === "container" &&
+      node.fields.length === 1 &&
+      node.fields[0].first.value === "color" &&
+      colorLiteral.test(valueOf(node.fields[0]));
+    const move = (start, end) =>
+      replace(reorder(source.text, siblings, start, end));
+    function toggle() {
+      const next = new Set(closed);
+      if (collapsed) next.delete(first);
+      else next.add(first);
+      setClosed(next);
+    }
+    const editCode = () => openCode(first.from, node.last.to);
+    function destination(event) {
+      const from = drag.current;
+      if (
+        !from ||
+        from.siblings !== siblings ||
+        from.index === index ||
+        !movable
+      )
+        return;
+      const rect = event.currentTarget.getBoundingClientRect();
+      const after = event.clientY > rect.top + rect.height / 2;
+      const to = index + Number(after) - Number(from.index < index);
+      if (
+        to === from.index ||
+        siblings
+          .slice(Math.min(from.index, to), Math.max(from.index, to) + 1)
+          .some((n) => n.logic)
+      )
+        return;
+      return { node, after, to };
+    }
+    return (
+      <div
+        key={index}
+        className={"component" + (template ? " template" : "")}
+        ref={focus === first.from ? active : null}
+        data-marker={
+          marker?.node === node
+            ? marker.after
+              ? "after"
+              : "before"
+            : undefined
+        }
+      >
+        <div
+          className={"component-line" + (children ? " group-line" : "")}
+          onDragOver={(e) => {
+            const dest = destination(e);
+            if (!drag.current) return;
+            e.preventDefault();
+            e.dataTransfer.dropEffect = dest ? "move" : "none";
+            if (dest?.node !== marker?.node || dest?.after !== marker?.after)
+              setMarker(dest);
+          }}
+          onDragLeave={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget)) setMarker(null);
+          }}
+          onDrop={(e) => {
+            if (!drag.current) return;
+            e.preventDefault();
+            const dest = destination(e);
+            if (dest) move(drag.current.index, dest.to);
+            clearDrag();
+          }}
+        >
+          {(up || down) && (
+            <span
+              className="grip"
+              draggable
+              title={t("Drag to move|Перетащите для перемещения")}
+              onDragStart={(e) => {
+                drag.current = { index, siblings };
+                e.dataTransfer.effectAllowed = "move";
+                e.dataTransfer.setData("application/x-dc-block", String(index));
+                e.dataTransfer.setDragImage(
+                  e.currentTarget.parentElement,
+                  10,
+                  16,
+                );
+              }}
+              onDragEnd={clearDrag}
+            >
+              <Icon paths={GripVertical} />
+            </span>
+          )}
+          {children ? (
+            <button
+              className="fold"
+              aria-expanded={!collapsed}
+              onClick={toggle}
+              title={logic ? title : name}
+            >
+              <Icon paths={collapsed ? ChevronRight : ChevronDown} />
+              {logic ? <code>{title}</code> : <span>{title}</span>}
+              {template && <strong>{node.title}</strong>}
+            </button>
+          ) : variants ? (
+            <select
+              aria-label={t("Style|Стиль")}
+              data-variant={name}
+              value={name}
+              onChange={(e) =>
+                replace({
+                  from: first.from,
+                  to: first.to,
+                  insert: e.target.value,
+                  focus: first.from,
+                })
+              }
+            >
+              {variants.map((v) => (
+                <option key={v} value={v}>
+                  {t(names[v])}
+                </option>
+              ))}
+            </select>
+          ) : (
+            name !== "text" && (
+              <span className="leaf-name" title={name}>
+                {title}
+              </span>
+            )
+          )}
+          {(!children || (inlineColor && !collapsed)) && fields}
+          {children && <div className="spacer" />}
+          {options.length > 0 && (
+            <BlockMenu
+              title={t("Add to |Добавить в блок ") + title}
+              add={t("Add|Добавить")}
+            >
+              {options.map((o) => (
+                <Command
+                  key={o}
+                  title={t(buttonNames[o] ?? names[o] ?? o)}
+                  onSelect={() =>
+                    replace(addition(source.text, node, o, t), first)
+                  }
+                />
+              ))}
+            </BlockMenu>
+          )}
+          {movable ? (
+            <BlockMenu title={t("Actions for |Действия для блока ") + title}>
+              <Command
+                icon={ChevronUp}
+                title={t("Move up|Вверх")}
+                disabled={!up}
+                onSelect={() => move(index, index - 1)}
+              />
+              <Command
+                icon={ChevronDown}
+                title={t("Move down|Вниз")}
+                disabled={!down}
+                onSelect={() => move(index, index + 1)}
+              />
+              <Command
+                icon={CodeXml}
+                title={t("Edit in code|Изменить в коде")}
+                onSelect={editCode}
+              />
+              <Command
+                icon={Trash2}
+                title={t("Delete|Удалить")}
+                onSelect={() => replace(removal(source.text, node))}
+              />
+            </BlockMenu>
+          ) : (
+            <button
+              className="jump"
+              title={t("Edit in code|Изменить в коде")}
+              aria-label={t("Edit in code|Изменить в коде")}
+              onClick={editCode}
+            >
+              <Icon paths={CodeXml} />
+            </button>
+          )}
+        </div>
+        {children && !collapsed && (
+          <div className="component-body">
+            {!inlineColor && fields}
+            {children.map(block)}
+          </div>
+        )}
+      </div>
+    );
+  }
+  return roots.map(block);
+}
+
+export function mountVisual(element, source, getRanges, t, openCode) {
+  const root = createRoot(element);
+  let generation = 0;
+  return async function refresh({ folded, focus, select } = {}) {
+    const key = ++generation;
+    if (element.hidden) {
+      root.render(null);
+      return;
+    }
+    element.inert = true;
+    const text = source.text;
+    const ranges = await getRanges(text);
+    if (key !== generation) return;
+    if (text !== source.text) return refresh();
+    if (ranges === undefined) {
+      root.render(
+        <div className="visual-empty" role="status">
+          {t("Loading…|Загрузка…")}
+        </div>,
+      );
+      return;
+    }
+    let model;
+    try {
+      if (Array.isArray(ranges)) model = outline(text, ranges);
+    } catch {
+      // Invalid or unsupported syntax stays untouched in the code editor.
+    }
+    element.inert = false;
+    root.render(
+      model?.roots.length ? (
+        <Builder
+          key={key}
+          {...{
+            source,
+            model,
+            select,
+            t,
+            refresh,
+            openCode,
+            folded,
+            focus,
+          }}
+        />
+      ) : (
+        <div className="visual-empty">
+          {!text.trim() ? (
+            <Button
+              onClick={() => {
+                source.replace(
+                  0,
+                  0,
+                  'message Main() {\n    text("' +
+                    t("Hello!|Привет!") +
+                    '")\n}',
+                );
+                refresh({ focus: 0, select: true });
+              }}
+            >
+              <Icon paths={Plus} />
+              {t("Create message|Создать сообщение")}
+            </Button>
+          ) : (
+            <>
+              <p>
+                {t("Couldn’t read this template.|Не удалось разобрать шаблон.")}
+              </p>
+              <Button variant="outline" onClick={() => openCode()}>
+                {t("Open code|Открыть код")}
+              </Button>
+            </>
+          )}
+        </div>
+      ),
+    );
+  };
+}

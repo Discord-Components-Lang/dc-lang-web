@@ -1,3 +1,4 @@
+import { mountVisual } from "./visual.jsx";
 import { assistant } from "./assist";
 import { splitter } from "./split";
 import { toCanvas } from "html-to-image";
@@ -15,6 +16,10 @@ import { mountActions, mountFiles } from "./ui.jsx";
 import "./style.css";
 import {
   createElement,
+  Blocks,
+  CodeXml,
+  Undo2,
+  Redo2,
   Monitor,
   Smartphone,
   CircleCheck,
@@ -25,6 +30,10 @@ import { createPreview } from "./preview";
 import { guide } from "../docs/guide";
 import level from "./LevelUp.dc";
 const icons = {
+  Blocks,
+  CodeXml,
+  Undo2,
+  Redo2,
   Monitor,
   Smartphone,
   CircleCheck,
@@ -53,6 +62,58 @@ const script = URL.createObjectURL(
 const preview = createPreview($("preview"));
 const ask = assistant(script, () => module);
 const source = editor("source", schedule, $("cursor"), ask);
+const visual = mountVisual(
+  $("visual"),
+  source,
+  (text) => module && ask(text, "ranges"),
+  t,
+  (from, to) => {
+    mode(false);
+    if (from != null) source.reveal(from, to);
+  },
+);
+function updateHistory() {
+  $("undo").disabled = !source.canUndo;
+  $("redo").disabled = !source.canRedo;
+}
+function historyStep(back) {
+  if (source.history(back)) visual();
+}
+$("undo").onclick = () => historyStep(true);
+$("redo").onclick = () => historyStep(false);
+$("editor").addEventListener("keydown", (e) => {
+  // Native input undo keeps the field selection and calls the usual change handler.
+  if (
+    $("visual").hidden ||
+    e.target.matches("input,textarea") ||
+    !(e.ctrlKey || e.metaKey) ||
+    e.altKey ||
+    e.defaultPrevented
+  )
+    return;
+  const key = e.key.toLowerCase();
+  if (key === "z" || key === "y") {
+    e.preventDefault();
+    historyStep(key === "z" && !e.shiftKey);
+  }
+});
+function mode(design) {
+  $("design").setAttribute("aria-pressed", design);
+  $("code").setAttribute("aria-pressed", !design);
+  $("source").hidden = $("emoji").hidden = $("cursor").hidden = design;
+  $("visual").hidden = $("history").hidden = !design;
+  if (design) updateHistory();
+  visual();
+  if (!design) source.focus();
+}
+for (const id of ["design", "code"]) {
+  $(id).onclick = () => {
+    const design = id === "design";
+    remember("visual", design);
+    if (design === !$("visual").hidden) return;
+    mode(design);
+  };
+}
 document
   .querySelectorAll("[data-i]")
   .forEach((n) => n.replaceWith(icon(n.dataset.i)));
@@ -92,6 +153,7 @@ const actions = mountActions(
   },
 );
 function locale() {
+  visual();
   fileUI(t, active);
   actions(t, !!answer?.output);
   $("split").setAttribute("aria-label", t("Resize panels|Размер панелей"));
@@ -199,6 +261,9 @@ function load(name, position) {
     sample?.source ??
     'message Main() {\n    text("Hello!")\n}';
   source.restore(position);
+  $("visual").scrollTop = 0;
+  updateHistory();
+  visual();
   dirty = !position;
   save();
   render();
@@ -313,6 +378,7 @@ function cancelRender() {
   $("check").title = "";
 }
 function schedule() {
+  if (!$("visual").hidden) updateHistory();
   dirty = true;
   cancelRender();
   timer = setTimeout(render, 180);
@@ -358,7 +424,12 @@ function display(r) {
   const focusSource = source.mark(r.error ? r : null, r.tokens);
   const check = $("check");
   check.classList.toggle("bad", !!r.error);
-  check.onclick = r.error ? focusSource : null;
+  check.onclick = r.error
+    ? () => {
+        mode(false);
+        focusSource();
+      }
+    : null;
   const msg = code
     ? code.code +
       " · " +
@@ -378,6 +449,7 @@ function display(r) {
   else preview.error(msg, check.onclick);
 }
 locale();
+if (recall("visual") === true) mode(true);
 const last = recall("current");
 if (files.has(last?.name)) load(last.name, last);
 
@@ -386,7 +458,12 @@ fetch("core.wasm")
   .then((buf) => WebAssembly.compile(buf))
   .then((m) => {
     module = m;
+    visual();
     if (!$("docs").hidden) route();
     if (active) render();
   })
-  .catch((e) => display({ error: "WASM: " + e.message }));
+  .catch((e) => {
+    module = null;
+    visual();
+    display({ error: "WASM: " + e.message });
+  });

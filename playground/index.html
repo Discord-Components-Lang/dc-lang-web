@@ -30,6 +30,19 @@
     <main id="workspace" hidden>
       <section id="editor">
         <div class="bar">
+          <div id="mode" class="switch">
+            <button
+              id="design"
+              data-tip="Visual editor|Визуальный редактор"
+              aria-pressed="false"
+            >
+              <i data-i="Blocks"></i><span data-t="Blocks|Блоки"></span>
+            </button>
+            <span aria-hidden="true">/</span>
+            <button id="code" data-tip="Code|Код" aria-pressed="true">
+              <i data-i="CodeXml"></i><span data-t="Code|Код"></span>
+            </button>
+          </div>
           <div id="files"></div>
           <span
             id="save-error"
@@ -38,9 +51,18 @@
             data-t="Unsaved|Не сохранено"
           ></span>
           <div class="spacer"></div>
+          <div id="history" hidden>
+            <button id="undo" data-tip="Undo|Отменить" disabled>
+              <i data-i="Undo2"></i>
+            </button>
+            <button id="redo" data-tip="Redo|Повторить" disabled>
+              <i data-i="Redo2"></i>
+            </button>
+          </div>
           <div id="emoji"></div>
         </div>
         <div id="source"></div>
+        <div id="visual" hidden></div>
         <div class="status">
           <button id="check" aria-live="polite"></button
           ><span class="spacer"></span><span id="cursor"></span>

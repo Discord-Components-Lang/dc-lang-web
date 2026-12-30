@@ -24,7 +24,7 @@ const buttonVariants = cva("ui-button", {
   defaultVariants: { variant: "default" },
 });
 
-function Button({ className, variant = "default", ...props }) {
+export function Button({ className, variant = "default", ...props }) {
   return (
     <button
       data-slot="button"
@@ -35,7 +35,7 @@ function Button({ className, variant = "default", ...props }) {
   );
 }
 
-function DropdownMenuContent({ sideOffset = 4, ...props }) {
+export function DropdownMenuContent({ sideOffset = 4, ...props }) {
   return (
     <DropdownMenuPrimitive.Portal>
       <DropdownMenuPrimitive.Content

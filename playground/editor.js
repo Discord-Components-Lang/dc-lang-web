@@ -2,7 +2,13 @@ import { assistance } from "./assist";
 import schema from "../../dc-lang-rust/crates/core/schema.json";
 import { basicSetup } from "codemirror";
 import { EditorView, keymap } from "@codemirror/view";
-import { indentWithTab } from "@codemirror/commands";
+import {
+  indentWithTab,
+  undo,
+  redo,
+  undoDepth,
+  redoDepth,
+} from "@codemirror/commands";
 import { indentUnit } from "@codemirror/language";
 import { EditorState, StateEffect, StateField } from "@codemirror/state";
 import { aliasImage } from "./emoji";
@@ -209,6 +215,31 @@ export function editor(id, change, cursor, ask) {
     },
     focus() {
       view.focus();
+    },
+    slice(from, to) {
+      return view.state.doc.sliceString(from, to);
+    },
+    replace(from, to, insert) {
+      view.dispatch({
+        changes: { from, to, insert },
+        userEvent: "input.visual",
+      });
+    },
+    get canUndo() {
+      return undoDepth(view.state) > 0;
+    },
+    get canRedo() {
+      return redoDepth(view.state) > 0;
+    },
+    reveal(from, to) {
+      view.dispatch({
+        selection: { anchor: from, head: to },
+        effects: EditorView.scrollIntoView(from, { y: "center" }),
+      });
+      view.focus();
+    },
+    history(back) {
+      return (back ? undo : redo)(view);
     },
     insert(text) {
       view.dispatch({

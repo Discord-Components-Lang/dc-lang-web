@@ -244,6 +244,91 @@ try {
   );
   assert.equal(JSON.parse(await download("json", "LevelUp")).flags, 32768);
 
+  await p.click("#design");
+  const visual = p.locator("#visual");
+  await visual.getByLabel("name", { exact: true }).fill("Alex 🌟");
+  await visual.locator("textarea").first().fill('Hello "$name"');
+  await check('Hello "Alex 🌟"');
+  if (process.env.SHOTS) await p.screenshot({ path: "/tmp/visual.png" });
+  const action = async (item) => {
+    await visual
+      .getByRole("button", { name: "Actions for Text", exact: true })
+      .last()
+      .click();
+    await p.getByRole("menuitem", { name: item }).click();
+  };
+  const fold = visual.getByRole("button", { name: "Action row", exact: true });
+  await fold.click();
+  assert.equal(await visual.getByLabel("Style").count(), 0);
+  await visual.getByRole("button", { name: "Add to Container" }).click();
+  await p.getByRole("menuitem", { name: "Text", exact: true }).click();
+  await check("New text");
+  assert.equal(await fold.getAttribute("aria-expanded"), "false");
+  assert(
+    await visual
+      .locator("textarea")
+      .last()
+      .evaluate(
+        (el) =>
+          el === document.activeElement && el.selectionEnd === el.value.length,
+      ),
+  );
+  await p.keyboard.insertText("Last block");
+  await check("Last block");
+  await action("Delete");
+  await visual.locator("textarea").nth(4).waitFor({ state: "detached" });
+  await p.click("#undo");
+  await visual.locator("textarea").nth(4).waitFor();
+  await p.click("#redo");
+  await visual.locator("textarea").nth(4).waitFor({ state: "detached" });
+  await p.click("#undo");
+  await visual.locator("textarea").nth(4).waitFor();
+  await action("Move up");
+  await p.getByText("No issues", { exact: true }).waitFor();
+  const firstText = visual
+    .locator(".component-line")
+    .filter({ has: p.locator("textarea") })
+    .first();
+  const lastText = visual
+    .locator(".component-line")
+    .filter({ has: p.locator("textarea") })
+    .last();
+  await lastText
+    .locator(".grip")
+    .dragTo(firstText, { targetPosition: { x: 4, y: 3 } });
+  await p.waitForFunction(
+    () => document.querySelector("#visual textarea")?.value === "Last block",
+  );
+  await visual.getByLabel("HEX").fill("AABBCC");
+  await p.getByText("No issues", { exact: true }).waitFor();
+  await p.click("#code");
+  const changed = (await download("dc", "LevelUp")).toString();
+  assert(changed.includes('name: String = "Alex 🌟"'));
+  assert(changed.includes('hex("#AABBCC")'));
+  assert(changed.includes("Last block"));
+  assert(changed.indexOf("Last block") < changed.indexOf("Hello"));
+  assert(changed.indexOf("Last block") < changed.indexOf("action_row"));
+  assert(changed.includes('secondary("View profile", "profile")'));
+  await edit("source", read("playground/Rewards.dc").trim());
+  await check("Ada");
+  await p.click("#design");
+  await visual.locator("textarea").first().fill("Rewards for $name");
+  await check("Rewards for Ada");
+  await visual
+    .locator(".expression")
+    .getByText("accent", { exact: true })
+    .click();
+  await p.locator("#source .cm-content").waitFor();
+  assert.equal(
+    await p.evaluate(() => window.getSelection().toString()),
+    "color=accent",
+  );
+  assert.equal(
+    (await download("dc", "LevelUp")).toString(),
+    read("playground/Rewards.dc").trim().replace("## Награды", "Rewards for"),
+  );
+  console.log("Visual editor, nested blocks and source round trip OK");
+
   await p.mouse.move(720, 350);
   await p.mouse.down();
   await p.mouse.move(864, 350, { steps: 5 });
@@ -401,6 +486,20 @@ try {
   );
   await check("https://example.invalid/private");
   assert.equal(await p.locator("#preview .markup img").count(), 0);
+  await edit("source", read("examples/templates/Feedback.dc"));
+  await check("Отправить");
+  await p.setViewportSize({ width: 320, height: 844 });
+  await p.click("#design");
+  await visual.getByLabel("Стиль").selectOption("short");
+  await visual
+    .locator('select[aria-label="Стиль"] option[value="short"]:checked')
+    .waitFor({ state: "attached" });
+  assert(await visual.evaluate((el) => el.scrollWidth <= el.clientWidth));
+  await p.click("#code");
+  assert.match(
+    await p.textContent("#source .cm-content"),
+    /short\("comment"\)/,
+  );
   await edit("source", read("examples/templates/Feedback.dc"));
   await check("Отправить");
   for (const width of [375, 320, 768, 1024]) {

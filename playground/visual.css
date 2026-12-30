@@ -1,0 +1,438 @@
+#editor {
+  container-type: inline-size;
+}
+#mode {
+  flex: none;
+  background: var(--card);
+  border-radius: 8px;
+  padding: 2px;
+  color: #777984;
+}
+#mode button {
+  padding: 6px 8px;
+  gap: 6px;
+  font-size: 13px;
+}
+#mode button[aria-pressed="true"] {
+  background: #414578;
+  color: #eff0ff;
+}
+#mode > span {
+  margin: 0 2px;
+}
+#history {
+  display: flex;
+}
+#history button {
+  padding: 8px;
+}
+#visual {
+  flex: 1;
+  overflow: auto;
+  padding: 12px 16px 24px;
+  scroll-padding: 12px;
+  font-size: 13px;
+  --indent: 24px;
+  --action: 32px;
+}
+.visual-empty {
+  min-height: 100%;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 12px;
+  color: var(--muted);
+}
+.template + .template {
+  margin-top: 16px;
+}
+.component-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  position: relative;
+  border-radius: 6px;
+  padding: 4px 0;
+  min-height: 44px;
+}
+.group-line {
+  margin-top: 4px;
+  padding: 6px 0;
+}
+.template > .group-line {
+  margin-top: 0;
+}
+.component-body {
+  margin-left: var(--indent);
+}
+.component-body:has(> .component) {
+  position: relative;
+}
+.component-body:has(> .component)::before {
+  content: "";
+  position: absolute;
+  left: calc(-1 * var(--indent) + 10px);
+  top: 0;
+  bottom: 12px;
+  border-left: 1px solid var(--line);
+}
+.component-line:is(:hover, :focus-within, :has([data-state="open"])) {
+  background: #ffffff06;
+}
+.component[data-marker] {
+  position: relative;
+}
+.component[data-marker]::after {
+  pointer-events: none;
+  content: "";
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 2px;
+  background: #8394ff;
+}
+.component[data-marker="before"]::after {
+  top: -1px;
+  bottom: auto;
+}
+.component-line .grip {
+  width: 20px;
+  margin-right: -4px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  color: #82848e;
+  cursor: grab;
+  height: 32px;
+  flex: none;
+}
+.grip:hover {
+  color: white;
+}
+.grip:active {
+  cursor: grabbing;
+}
+.component-line .fold {
+  min-width: 0;
+  height: 32px;
+  padding: 0 4px 0 2px;
+  gap: 6px;
+  justify-content: start;
+  font-size: 14px;
+  font-weight: 550;
+  color: #eeeef1;
+}
+.fold svg {
+  color: var(--muted);
+}
+.fold :is(code, span, strong),
+.leaf-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fold code {
+  font: 13px var(--mono);
+}
+.fold strong {
+  font-weight: 600;
+}
+.template > .group-line .fold {
+  font-size: 16px;
+}
+.template > .group-line .fold span {
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 450;
+}
+.component-line :is(.component-more, .jump, .component-add) {
+  color: var(--muted);
+  flex: none;
+  width: var(--action);
+  height: var(--action);
+  padding: 0;
+}
+.component-line .component-add {
+  width: auto;
+  padding: 0 8px;
+  color: #adbaff;
+  gap: 4px;
+}
+.component-line :is(.component-more, .jump) {
+  margin-left: auto;
+}
+.component-line button[data-state="open"] {
+  color: white;
+  background: #ffffff12;
+}
+.block-menu [data-slot="dropdown-menu-item"] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font:
+    14px "Inter Variable",
+    sans-serif;
+  min-height: 36px;
+}
+.block-menu [data-disabled] {
+  color: #898b95;
+  cursor: default;
+}
+.block-menu [role="menuitem"]:has(svg):last-child {
+  color: #ff979f;
+}
+.block-fields {
+  min-width: 0;
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+  gap: 8px 16px;
+}
+.block-field.wide {
+  grid-column: 1/-1;
+}
+.component-body > .block-fields {
+  margin: 4px calc(var(--action) + 8px) 12px 0;
+}
+.block-field,
+.block-color {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+}
+.block-field > span:first-child,
+.leaf-name {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.block-field > span:first-child {
+  max-width: 45%;
+}
+.block-field:has(input[type="checkbox"]) > span:first-child {
+  max-width: calc(100% - 32px);
+}
+.component-line:not(.group-line) > .leaf-name:has(+ .component-more) {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+}
+.leaf-name:has(+ .component-more)::after {
+  content: "";
+  flex: 1;
+  border-top: 1px solid var(--line);
+}
+.block-field :is(input:not([type="color"], [type="checkbox"]), textarea),
+.expression,
+.component-line select {
+  min-width: 0;
+  width: 0;
+  flex: 1;
+  background: var(--card);
+  border: 1px solid #404149;
+  border-radius: 6px;
+  line-height: 20px;
+  font-size: 13px;
+  padding: 6px 10px;
+  color: #efeff2;
+}
+.block-field textarea {
+  resize: none;
+  field-sizing: content;
+  min-height: 34px;
+  max-height: 240px;
+  overflow-wrap: anywhere;
+}
+@supports not (field-sizing: content) {
+  .block-field textarea {
+    resize: vertical;
+    min-height: 54px;
+  }
+}
+#visual :is(input, textarea, button, select):focus-visible {
+  outline: 2px solid #8394ff;
+  outline-offset: 1px;
+}
+.block-field input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: #5865f2;
+  cursor: pointer;
+}
+.block-color {
+  gap: 4px;
+  padding-left: 6px;
+  border-radius: 6px;
+  background: var(--card);
+  border: 1px solid #404149;
+}
+.block-color input[type="color"] {
+  width: 20px;
+  height: 20px;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+.block-color input[type="color"]::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+.block-color input[type="color"]::-webkit-color-swatch {
+  border: 0;
+  border-radius: 4px;
+}
+.block-field .block-color input[type="text"] {
+  flex: none;
+  width: 9ch;
+  padding: 4px;
+  border: 0;
+  font: 13px/20px var(--mono);
+}
+.group-line .block-fields {
+  flex: none;
+  display: flex;
+  margin-left: 12px;
+}
+.expression {
+  display: flex;
+  justify-content: space-between;
+  text-align: left;
+  color: #b6c1ff;
+}
+.expression code {
+  min-width: 0;
+  font: 13px/20px var(--mono);
+  overflow-wrap: anywhere;
+}
+.component-line select {
+  flex: none;
+  width: auto;
+  max-width: 32%;
+  padding: 6px;
+  font-weight: 500;
+}
+.component-line select[data-variant="primary"] {
+  background: #454da8;
+  border-color: #5865f2;
+}
+.component-line select[data-variant="secondary"] {
+  background: #41434c;
+}
+.component-line select[data-variant="success"] {
+  background: #176841;
+}
+.component-line select[data-variant="danger"] {
+  background: #a6313b;
+}
+.component-line option {
+  background: var(--popup);
+  color: white;
+}
+@container (width < 560px) {
+  #mode button span {
+    display: none;
+  }
+  #visual {
+    padding: 8px;
+    --indent: 16px;
+  }
+  .component-line {
+    gap: 6px;
+  }
+  .component-line .grip {
+    width: 16px;
+  }
+  .component-body:has(> .component)::before {
+    left: calc(-1 * var(--indent) + 8px);
+  }
+  .component-line .component-add {
+    width: var(--action);
+    padding: 0;
+  }
+  .component-add span {
+    display: none;
+  }
+  .block-fields {
+    gap: 8px;
+    grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr));
+  }
+  .block-field {
+    gap: 6px;
+  }
+  .group-line .block-fields {
+    margin: 0;
+  }
+  .block-field:has(.block-color) > span:first-child {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .component-line:has(> select) {
+    flex-wrap: wrap;
+  }
+  .component-line select {
+    max-width: 70%;
+  }
+  .component-line select + .block-fields {
+    order: 1;
+    flex-basis: 100%;
+  }
+}
+@container (width < 400px) {
+  #visual {
+    --indent: 12px;
+  }
+  .component-body::before {
+    display: none;
+  }
+  .component-line .grip {
+    display: none;
+  }
+  .component-body > .block-fields {
+    margin-right: 0;
+  }
+  .component-line .fold {
+    font-size: 13px;
+  }
+  .template > .group-line .fold {
+    font-size: 14px;
+  }
+  .template > .group-line .fold span {
+    font-size: 13px;
+  }
+  .group-line .block-fields {
+    min-width: 0;
+    flex-shrink: 1;
+  }
+  .block-field .block-color input[type="text"] {
+    flex: 1;
+    width: 9ch;
+  }
+}
+
+.component-body
+  .component-body
+  .component-body
+  .component-body
+  .component-body {
+  margin-left: 0;
+}
+@container (width < 300px) {
+  .group-line {
+    flex-wrap: wrap;
+  }
+  .group-line .block-fields {
+    order: 1;
+    flex-basis: 100%;
+  }
+  #history button {
+    padding: 4px;
+  }
+  #mode button {
+    padding: 4px;
+  }
+  .component-body .component-body {
+    margin-left: 0;
+  }
+}
