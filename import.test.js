@@ -92,6 +92,31 @@ export async function testImport(browser, url) {
     .locator("#import-dialog")
     .getByText(/actions.42.actions/)
     .waitFor();
+  const selectExport = {
+    username: "demo",
+    avatar_url: "https://example.invalid/avatar.png",
+    components: [
+      {
+        type: 1,
+        components: [
+          {
+            type: 3,
+            id: 15,
+            options: [{ label: "Demo", action_set_id: "123" }],
+          },
+        ],
+      },
+    ],
+    actions: { 123: { actions: [] } },
+  };
+  await page.fill("#import-dialog textarea", JSON.stringify(selectExport));
+  await page
+    .locator("#import-dialog pre")
+    .filter({ hasText: "select_15" })
+    .waitFor();
+  const imported = await page.locator("#import-dialog pre").textContent();
+  assert.match(imported, /value="123"/);
+  assert.match(imported, /Webhook only/);
   await page.click("#import-dialog .cancel");
   await page.context().setOffline(false);
   await page.route("https://example.invalid/**", (route) => route.abort());

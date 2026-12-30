@@ -24,7 +24,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: ${{ github.repository_owner }}/dc-lang-rust
-          ref: 7af7a2b01a3ceee02cd3e528bc11919f89e316c0
+          ref: 7056abfdd8f9f1674934a03620dcd3336bbbb13a
           path: dc-lang-rust
           persist-credentials: false
       - uses: actions/checkout@v4
