@@ -43,6 +43,11 @@ pub fn render(request: &Value) -> Value {
             Err(e) => json!({"error":e.to_string()}),
         };
     }
+    let mut doc = lsp::Document::new(source.to_owned(), 1);
+    if let Some(entry) = request["entry"].as_str() {
+        let files = serde_json::from_value(request["files"].clone()).unwrap_or_default();
+        doc.project(entry.into(), std::sync::Arc::new(files));
+    }
     if request["feature"] == "ranges" || request["feature"] == "outline" {
         // CodeMirror and JS string offsets count UTF-16 code units.
         let (mut byte, mut offset) = (0, 0);
@@ -58,7 +63,7 @@ pub fn render(request: &Value) -> Value {
             return json!(ranges);
         }
         let mut types = json!({});
-        if let Ok(program) = dc_lang_core::compile(source) {
+        if let Ok(program) = &doc.program {
             for name in program.names() {
                 for param in program.signature(name).unwrap().1 {
                     types[name][param.name] = json!(param.ty);
@@ -67,7 +72,6 @@ pub fn render(request: &Value) -> Value {
         }
         return json!({"ranges":ranges,"types":types});
     }
-    let doc = lsp::Document::new(source.to_owned(), 1);
     if let Some(feature) = request["feature"].as_str() {
         return match feature {
             "tokens" => lsp::tokens(&doc),
@@ -202,4 +206,18 @@ mod tests {
         let payload: Value = serde_json::from_str(result["output"].as_str().unwrap()).unwrap();
         assert_eq!(payload["components"][0]["content"], "Ada");
     }
+}
+
+#[test]
+fn modules() {
+    let mut request = json!({"entry":"main.dc","files":{"shared.dc":"const BRAND = \"Hello\" struct Player { name: String } component Greeting(who:String) { text(who) }"},"source":"import { BRAND, Player, Greeting } from \"./shared.dc\"\nmessage Main(p:Player) { Greeting(BRAND) }"});
+    assert!(
+        render(&request)["output"]
+            .as_str()
+            .unwrap()
+            .contains("Hello")
+    );
+    request["feature"] = json!("definition");
+    request["position"] = json!({"line":1,"character":26});
+    assert_eq!(render(&request)["uri"], "shared.dc");
 }

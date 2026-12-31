@@ -60,7 +60,21 @@ const script = URL.createObjectURL(
   new Blob([WORKER], { type: "text/javascript" }),
 );
 const preview = createPreview($("preview"));
-const ask = assistant(script, () => module);
+function project() {
+  return {
+    entry: active + ".dc",
+    files: Object.fromEntries(
+      [...files].map(([name, file]) => [name + ".dc", file.source]),
+    ),
+  };
+}
+const ask = assistant(script, () => module, project);
+ask.open = (path) => load(path.slice(0, -3));
+window.addEventListener("storage", (event) => {
+  if (!event.key?.startsWith("dc-lang-web:v1:")) return;
+  refreshFiles(active);
+  if (active) render();
+});
 const openImport = setupImport(
   ask,
   (text) => {
@@ -458,6 +472,7 @@ function render() {
   cancelRender();
   if (!module || !active) return;
   const request = {
+    ...project(),
     source: source.text,
     name: selected,
   };
@@ -526,7 +541,11 @@ function display(r) {
       check.onclick,
     );
   else if (r.names?.length === 0)
-    preview.error(t("Add a message or modal to preview.|Добавьте message или modal для превью."));
+    preview.error(
+      t(
+        "Add a message or modal to preview.|Добавьте message или modal для превью.",
+      ),
+    );
   else preview.error(msg, check.onclick);
 }
 locale();

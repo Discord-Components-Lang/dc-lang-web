@@ -7,7 +7,7 @@ import { hoverTooltip, keymap } from "@codemirror/view";
 import { Prec } from "@codemirror/state";
 
 // Every request has its own WASM instance. Stale completions cannot replace a render.
-export function assistant(script, moduleFor) {
+export function assistant(script, moduleFor, project) {
   return (source, feature, position, signal) =>
     new Promise((resolve) => {
       const module = moduleFor();
@@ -22,7 +22,10 @@ export function assistant(script, moduleFor) {
       signal?.addEventListener("abort", () => finish(null), { once: true });
       worker.onmessage = (e) => finish(e.data);
       worker.onerror = () => finish(null);
-      worker.postMessage({ module, request: { source, feature, position } });
+      worker.postMessage({
+        module,
+        request: { ...project(), source, feature, position },
+      });
     });
 }
 function position(doc, pos) {
@@ -32,7 +35,7 @@ function position(doc, pos) {
 export function assistance(ask) {
   async function complete(ctx) {
     const word = ctx.matchBefore(/[a-zA-Z_0-9]*/);
-    if (!ctx.explicit && !word.text && !ctx.matchBefore(/[.(,=$:{<]\s*$/))
+    if (!ctx.explicit && !word.text && !ctx.matchBefore(/[."\/(,=$:{<]\s*$/))
       return null;
     const ctrl = new AbortController();
     ctx.addEventListener("abort", () => ctrl.abort(), { onDocChange: true });
@@ -44,6 +47,18 @@ export function assistance(ask) {
       ctrl.signal,
     );
     if (!Array.isArray(items) || !items.length || ctx.aborted) return null;
+    if (items[0].textEdit) {
+      const offset = (p) => doc.line(p.line + 1).from + p.character;
+      return {
+        from: offset(items[0].textEdit.range.start),
+        to: offset(items[0].textEdit.range.end),
+        options: items.map(({ label, textEdit }) => ({
+          label,
+          type: "text",
+          apply: textEdit.newText,
+        })),
+      };
+    }
     const eq = /^\s*=/.test(doc.sliceString(ctx.pos, ctx.pos + 20));
     return {
       from: word.from,
@@ -124,9 +139,13 @@ export function assistance(ask) {
     const pos = position(doc, selection.main.head);
     ask(doc.toString(), "definition", pos).then((target) => {
       if (!target?.range || doc !== view.state.doc) return;
-      const offset = (p) => doc.line(p.line + 1).from + p.character;
+      if (target.uri) ask.open(target.uri);
+      const at = (p) => view.state.doc.line(p.line + 1).from + p.character;
       view.dispatch({
-        selection: { anchor: offset(target.range.start), head: offset(target.range.end) },
+        selection: {
+          anchor: at(target.range.start),
+          head: at(target.range.end),
+        },
         scrollIntoView: true,
       });
     });

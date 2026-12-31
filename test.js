@@ -1,3 +1,4 @@
+import { testModules } from "./modules.test.js";
 import { testImport } from "./import.test.js";
 import { chromium } from "playwright";
 import { createServer } from "node:http";
@@ -53,6 +54,7 @@ try {
   browser = await chromium.launch();
   const url = "http://127.0.0.1:" + server.address().port + prefix;
   await testImport(browser, url);
+  await testModules(browser, url);
   const context = await browser.newContext({
     locale: "en-US",
     permissions: ["clipboard-read", "clipboard-write"],

@@ -15,7 +15,7 @@
 
 ## Локальная сборка
 
-Разместите рядом dc-lang-web, dc-lang-rust (3d22023) с crates/core и crates/lsp. Нужны стабильный Rust с rustup, Node.js 24+ с npm и Python 3. Выполните в dc-lang-web.
+Разместите рядом dc-lang-web, dc-lang-rust (71cd005) с crates/core и crates/lsp. Нужны стабильный Rust с rustup, Node.js 24+ с npm и Python 3. Выполните в dc-lang-web.
 
 ```sh
 rustup target add wasm32-unknown-unknown
@@ -86,4 +86,23 @@ message Welcome(first: String, second: String) {
 }
 ```
 
-Передайте `{"first":"Ada","second":"Lin"}` в `Welcome`. Два вызова создают два текста. Компоненты могут вызывать друг друга в пределах файла без рекурсии. Передавайте данные через параметры. В превью и при отправке выбирайте сообщение или форму. Внутри формы вызовы запрещены.
+Передайте `{"first":"Ada","second":"Lin"}` в `Welcome`. Два вызова создают два текста. Компоненты могут вызывать друг друга без рекурсии. Передавайте данные через параметры. В превью и при отправке выбирайте сообщение или форму. Внутри формы вызовы запрещены.
+
+## Модули
+
+Создайте два файла в одном проекте. Сначала сохраните `shared.dc`.
+
+```dc
+const BRAND = "DC"
+struct Player { name: String }
+component Greeting(player: Player) { text("$BRAND ${player.name}") }
+```
+
+`main.dc`
+
+```dc
+import { BRAND, Player, Greeting } from "./shared.dc"
+message Main(player: Player) { text(BRAND) Greeting(player) }
+```
+
+Вызовите Ctrl+Пробел в кавычках пути, внутри списка импортов или при вводе вызова. F12 открывает определение в соседнем файле. Измените BRAND и проверьте превью Main. Импорты доступны только для собственных const, struct и component. Циклы и выход за корень запрещены. Файлы хранятся в этом браузере. Скачивайте каждый исходник отдельно.

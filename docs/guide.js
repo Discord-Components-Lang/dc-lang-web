@@ -18,6 +18,7 @@ export function guide(root, t, openCases, open, ask, notice) {
   const ids = [
     "start",
     "language",
+    "modules",
     "components",
     "diagnostics",
     "examples",
@@ -64,7 +65,7 @@ export function guide(root, t, openCases, open, ask, notice) {
     );
   topic("Language|Язык");
   para(
-    "Declare at least one message, component or modal. Use PascalCase for templates and structs, UPPER_CASE for constants and snake_case for parameters and fields. Names are case-sensitive. Put // comments after code. Braces define nesting.|Объявите хотя бы одно message, component или modal. Имена шаблонов и структур пишите в PascalCase, константы в UPPER_CASE, параметры и поля в snake_case. Регистр важен. Комментарий // ставьте после кода. Вложенность задают фигурные скобки.",
+    "A file can contain only constants, structs or components. Use PascalCase for templates and structs, UPPER_CASE for constants and snake_case for parameters and fields. Names are case-sensitive. Put // comments after code. Braces define nesting.|Файл может содержать только константы, структуры или компоненты. Имена шаблонов и структур пишите в PascalCase, константы в UPPER_CASE, параметры и поля в snake_case. Регистр важен. Комментарий // ставьте после кода. Вложенность задают фигурные скобки.",
   );
   para(
     "Bind a JSON object by name. String, Bool, Int and Float take strings, booleans and numbers. List<T> takes an array and a struct takes an object. Omit optional keys to apply defaults in declaration order. Constants are local to the file.|Передайте JSON-объект с ключами по именам параметров. String принимает строку, Bool логическое значение, Int и Float числа. Для List<T> нужен массив, для struct объект. Пропущенные параметры получают значения по умолчанию в порядке объявления. Константы видны в пределах файла.",
@@ -72,9 +73,13 @@ export function guide(root, t, openCases, open, ask, notice) {
   para(
     "Interpolate $name or ${player.name} inside strings. Use if and else for branches. In for index, reward in player.rewards the index starts at zero. An else block after the loop handles an empty list. See Rewards in Shared examples.|Внутри строки подставляйте $name или ${player.name}. Ветви задаются через if и else. В цикле for index, reward in player.rewards индекс начинается с нуля. Блок else после цикла обрабатывает пустой список. См. Rewards в разделе «Общие примеры».",
   );
+  topic("Modules|Модули");
+  para("Create shared.dc and main.dc using the file menu. In main.dc press Ctrl+Space in the path or import list. F12 opens a declaration. Only direct const, struct and component declarations can be imported. Files persist locally in the browser.|В меню файлов создайте shared.dc и main.dc. В main.dc нажмите Ctrl+Пробел в пути или списке импорта. F12 открывает объявление. Доступны только собственные const, struct и component файла. Исходники сохраняются локально в браузере.");
+  code('const BRAND = "DC"\nstruct Player { name: String }\ncomponent Greeting(player: Player) { text("$BRAND ${player.name}") }');
+  code('import { BRAND, Player, Greeting } from "./shared.dc"\nmessage Main(player: Player) { text(BRAND) Greeting(player) }');
   topic("Components|Компоненты");
   para(
-    "A component inserts message elements wherever you call it in the same file. Pass values explicitly. Calls may nest without recursion. Press F12 on a call to find its declaration. Only messages and modals appear in the preview selector. Component calls are unavailable in modals.|Вызов component вставляет элементы сообщения в том же файле. Передавайте значения через параметры. Вызовы могут быть вложенными, рекурсия запрещена. Нажмите F12 на вызове для перехода к объявлению. В списке превью доступны только сообщения и формы. В формах вызывать component нельзя.",
+    "A component inserts message elements wherever you call it. Pass values explicitly. Calls may nest without recursion. Press F12 on a call to find its declaration. Only messages and modals appear in the preview selector. Component calls are unavailable in modals.|Вызов component вставляет элементы сообщения. Передавайте значения через параметры. Вызовы могут быть вложенными, рекурсия запрещена. Нажмите F12 на вызове для перехода к объявлению. В списке превью доступны только сообщения и формы. В формах вызывать component нельзя.",
   );
   code(
     'component Greeting(who: String) { text("Hi $who") }\nmessage Welcome {\n    Greeting(who="Ada")\n    Greeting(who="Lin")\n}',

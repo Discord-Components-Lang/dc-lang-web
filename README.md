@@ -15,7 +15,7 @@ Edit a .dc message or modal, set defaults in the declaration and copy or downloa
 
 ## Build locally
 
-Check out dc-lang-web and dc-lang-rust (3d22023, including crates/core and crates/lsp) as siblings. Use stable Rust with rustup, Node.js 24+ with npm and Python 3. Run from dc-lang-web.
+Check out dc-lang-web and dc-lang-rust (71cd005, including crates/core and crates/lsp) as siblings. Use stable Rust with rustup, Node.js 24+ with npm and Python 3. Run from dc-lang-web.
 
 ```sh
 rustup target add wasm32-unknown-unknown
@@ -86,4 +86,23 @@ message Welcome(first: String, second: String) {
 }
 ```
 
-Pass `{"first":"Ada","second":"Lin"}` to `Welcome` to produce two text elements. Components can call other components in the same file without recursion. Pass caller data explicitly. Only messages and modals appear as preview and render targets. Calls inside modals are invalid.
+Pass `{"first":"Ada","second":"Lin"}` to `Welcome` to produce two text elements. Components can call other components without recursion. Pass caller data explicitly. Only messages and modals appear as preview and render targets. Calls inside modals are invalid.
+
+## Modules
+
+Create two files in the same project. Save `shared.dc` first.
+
+```dc
+const BRAND = "DC"
+struct Player { name: String }
+component Greeting(player: Player) { text("$BRAND ${player.name}") }
+```
+
+`main.dc`
+
+```dc
+import { BRAND, Player, Greeting } from "./shared.dc"
+message Main(player: Player) { text(BRAND) Greeting(player) }
+```
+
+Use Ctrl+Space in the quoted path, import list or call. F12 opens the source declaration. Edit BRAND and check the Main preview. Only local const, struct and component declarations can be imported. Cycles and paths outside the project are rejected.Files persist in this browser. Download each source separately.

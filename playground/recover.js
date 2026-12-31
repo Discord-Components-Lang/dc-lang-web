@@ -86,7 +86,7 @@ export function recoverPreview(request, result, call) {
   let budget = 96;
   const render = (source, target = name) => {
     if (--budget < 0) throw Error("Preview retry limit");
-    return call({ source, name: target, retry: true });
+    return call({ ...request, source, name: target, retry: true });
   };
 
   // Compile errors affect every template, including ones outside the selection.

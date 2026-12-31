@@ -14,10 +14,10 @@ export function refreshFiles(active) {
         const file = JSON.parse(localStorage.getItem(key));
         if (
           typeof file?.source === "string" &&
-          typeof file.target === "string" &&
+          (file.target == null || typeof file.target === "string") &&
           Number.isFinite(file.time)
         )
-          files.set(name, file);
+          files.set(name, { ...file, target: file.target ?? "" });
       } catch {
         /* Skip a malformed record without losing other files. */
       }
@@ -33,7 +33,7 @@ export function saveFile(
   target,
   imported = files.get(name)?.imported,
 ) {
-  files.set(name, { source, target, imported, time: Date.now() });
+  files.set(name, { source, target: target ?? "", imported, time: Date.now() });
   pending.add(name);
   for (const key of pending) {
     try {
