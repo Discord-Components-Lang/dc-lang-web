@@ -53,6 +53,23 @@ let browser;
 try {
   browser = await chromium.launch();
   const url = "http://127.0.0.1:" + server.address().port + prefix;
+  const benchmark = await browser.newPage();
+  await benchmark.goto(url + "#docs/python-java");
+  await benchmark.click('aside a[href="benchmark.html"]');
+  await benchmark.waitForSelector("table");
+  const bodies = benchmark.locator("tbody");
+  assert.deepEqual(
+    await bodies.evaluateAll((tables) => tables.map((table) => table.rows.length)),
+    [3, 45, 45],
+  );
+  assert.deepEqual(await bodies.first().locator("th").allTextContents(), [
+    "py-cord",
+    "disnake",
+    "discord.py",
+  ]);
+  assert.equal(await benchmark.locator("svg circle").count(), 450);
+  await benchmark.close();
+  console.log("Python benchmark link, SDKs, tables and charts OK");
   await testImport(browser, url);
   await testModules(browser, url);
   const context = await browser.newContext({
