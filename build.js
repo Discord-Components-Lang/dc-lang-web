@@ -19,6 +19,7 @@ for (const [path, file] of Object.entries({
   "target/wasm32-unknown-unknown/release/dc_web.wasm": "core.wasm",
   ".github/logo-dark.svg": "logo.svg",
   "playground/index.html": "index.html",
+  "docs/benchmark.html": "benchmark.html",
   "playground/shadcn-LICENSE.txt": "shadcn-LICENSE.txt",
   LICENSE: "LICENSE.txt",
   "node_modules/@fontsource/noto-sans/LICENSE": "NotoSans-LICENSE.txt",

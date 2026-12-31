@@ -146,6 +146,8 @@ export function guide(root, t, openCases, open, ask, notice) {
   add("h3", "Java 17+", article);
   code(java, "java");
   code("java docs/Welcome.java", "bash");
+  const benchmark = add("a", t("Python benchmarks (RU)|Бенчмарк Python"), sidebar);
+  benchmark.href = "benchmark.html";
   for (const [i, chapter] of chapters.entries()) {
     const bottom = add("footer", "", chapter.article);
     for (const n of [i - 1, i + 1])
