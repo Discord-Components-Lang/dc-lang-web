@@ -71,7 +71,7 @@ pub fn render(request: &Value) -> Value {
     if let Some(feature) = request["feature"].as_str() {
         return match feature {
             "tokens" => lsp::tokens(&doc),
-            "hover" | "completion" | "references" => doc
+            "hover" | "completion" | "references" | "definition" | "signatureHelp" => doc
                 .feature(&format!("textDocument/{feature}"), request, "")
                 .unwrap_or(Value::Null),
             _ => Value::Null,
@@ -98,7 +98,8 @@ pub fn render(request: &Value) -> Value {
         .find(|&n| n == requested)
         .or_else(|| names.first().copied())
     else {
-        return json!({"error":"No template"});
+        result["names"] = json!([]);
+        return result;
     };
     let (kind, params) = program.signature(name).unwrap();
     result["name"] = json!(name);

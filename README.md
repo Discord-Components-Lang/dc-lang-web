@@ -72,3 +72,18 @@ Choose **Import JSON** on the start screen or in the file menu. Paste a Componen
 For editor exports with empty action sets, action_set_id becomes custom_id. Implement handlers in the bot. Nonempty actions cannot be imported.
 
 Select option action_set_id becomes value. A missing select custom_id is derived from the numeric ID. Webhook username and avatar_url stay in a comment and must be applied separately at send time.
+
+
+## Reusable message elements
+
+```dc
+component Greeting(user_name: String) {
+    text("Hello, $user_name!")
+}
+message Welcome(first: String, second: String) {
+    Greeting(user_name=first)
+    Greeting(user_name=second)
+}
+```
+
+Pass `{"first":"Ada","second":"Lin"}` to `Welcome` to produce two text elements. Components can call other components in the same file without recursion. Pass caller data explicitly. Only messages and modals appear as preview and render targets. Calls inside modals are invalid.

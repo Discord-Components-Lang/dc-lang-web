@@ -24,13 +24,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: ${{ github.repository_owner }}/dc-lang-rust
-          ref: 7056abfdd8f9f1674934a03620dcd3336bbbb13a
+          ref: 21ee80f41116ac3f2ec82756417b56f9a68cfc84
           path: dc-lang-rust
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
           repository: ${{ github.repository_owner }}/dc-lang-intellij
-          ref: 7eea1a6186b09f9b56f9381ffc4b3300d4ebbece
+          ref: 0d3cd88b35207b6649334ce9f5ec89f490641b68
           path: dc-lang-intellij
           sparse-checkout: |
             src/main/twemoji-17.0.3.zip

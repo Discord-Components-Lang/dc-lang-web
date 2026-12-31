@@ -860,7 +860,10 @@ function Builder({
     const down =
       movable && index + 1 < siblings.length && !siblings[index + 1].logic;
     const collapsed = closed.has(first);
-    const extra = movable ? controls(node) : {};
+    // Keep component calls intact. Their arguments may be expressions and
+    // positional values, so edit the original range in the source editor.
+    const invocation = node.context === "unknown" && /^[A-Z]/.test(name);
+    const extra = movable && !invocation ? controls(node) : { flags: [] };
     const visibleFields = template
       ? node.fields.filter((f) => f.header)
       : extra.visible;
@@ -979,9 +982,15 @@ function Builder({
           ) : (
             !isButton &&
             (name !== "text" || error || !fields) && (
-              <span className="leaf-name" title={name}>
-                {title}
-              </span>
+              invocation ? (
+                <button className="expression" onClick={editCode}>
+                  {source.text.slice(first.from, node.last.to)}
+                </button>
+              ) : (
+                <span className="leaf-name" title={name}>
+                  {title}
+                </span>
+              )
             )
           )}
           {!entry && !isButton && extra.emoji}
@@ -1194,7 +1203,7 @@ export function mountVisual(element, source, getRanges, t, openCode, choose) {
         model &&
           (model.roots.length ||
             !model.tokens.length ||
-            ["struct", "const"].includes(model.tokens[0].value)) ? (
+            ["struct", "const", "component"].includes(model.tokens[0].value)) ? (
           <Builder
             key={key}
             {...{

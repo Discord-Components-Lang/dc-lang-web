@@ -313,6 +313,36 @@ try {
   assert(changed.indexOf("Last block") < changed.indexOf("Hello"));
   assert(changed.indexOf("Last block") < changed.indexOf("action_row"));
   assert(changed.includes('secondary("View profile", "profile")'));
+  const reusable = `component Hello(who: String) { text("Hi $who") }
+component Pair(xs: List<String>, show=true) {
+    if show { for person in xs { Hello(who=person) } }
+}
+message Welcome {
+    Pair(["Ada", "Lin"])
+    Pair(["Hidden"], show=false)
+    text("End")
+}`;
+  await edit("source", reusable);
+  await check("Hi Ada");
+  await check("Hi Lin");
+  await p.keyboard.press("Control+Home");
+  for (let i=0; i<5; i++) await p.keyboard.press("ArrowDown");
+  await p.keyboard.press("Home");
+  await p.keyboard.press("ArrowRight");
+  await p.keyboard.press("F12");
+  await p.waitForFunction(() => window.getSelection()?.toString() === "Pair");
+  assert.equal(await p.locator("#preview").getByText("Hi Hidden").count(), 0);
+  assert.deepEqual(await p.locator("#target option").allTextContents(), ["Welcome"]);
+  await p.click("#design");
+  await visual.locator('[data-kind="Pair"] .expression').first().waitFor();
+  await visual.locator("textarea").first().fill("Updated");
+  await check("Updated");
+  await p.click("#code");
+  assert.equal((await download("dc", "LevelUp")).toString(), reusable.replace('"End"', '"Updated"'));
+  await edit("source", 'component A { B() } component B { A() }');
+  await p.locator("#check.bad").filter({hasText:/recursive component/}).waitFor();
+  await edit("source", 'component A { text("x") } message M { action_row { A() } }');
+  await p.locator("#check.bad").filter({hasText:/not allowed in action_row/}).waitFor();
   await edit("source", read("playground/Rewards.dc").trim());
   await check("Ada");
   await p.click("#design");

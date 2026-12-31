@@ -119,7 +119,21 @@ export function assistance(ask) {
     },
     { hoverTime: 340 },
   );
+  function definition(view) {
+    const { doc, selection } = view.state;
+    const pos = position(doc, selection.main.head);
+    ask(doc.toString(), "definition", pos).then((target) => {
+      if (!target?.range || doc !== view.state.doc) return;
+      const offset = (p) => doc.line(p.line + 1).from + p.character;
+      view.dispatch({
+        selection: { anchor: offset(target.range.start), head: offset(target.range.end) },
+        scrollIntoView: true,
+      });
+    });
+    return true;
+  }
   return [
+    keymap.of([{ key: "F12", run: definition }]),
     autocompletion({
       override: [complete],
       activateOnTypingDelay: 90,

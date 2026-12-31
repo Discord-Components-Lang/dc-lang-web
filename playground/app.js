@@ -525,6 +525,8 @@ function display(r) {
       draftHint(r.previewError, t) || r.previewError,
       check.onclick,
     );
+  else if (r.names?.length === 0)
+    preview.error(t("Add a message or modal to preview.|Добавьте message или modal для превью."));
   else preview.error(msg, check.onclick);
 }
 locale();
