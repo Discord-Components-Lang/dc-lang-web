@@ -166,19 +166,23 @@ export function space(host, sim, t, open, catalog) {
         const b = (a.ports.get(edge.button) || a.title).getBoundingClientRect();
         const x = b.right - base.left,
           y = b.top + b.height / 2 - base.top;
-        const X = target.x - base.left,
+        // Return edges enter on the right so they stay outside the target.
+        const reverse = target.right != null && target.x <= b.right;
+        const X = (reverse ? target.right : target.x) - base.left,
           Y = target.y - base.top;
         const path = document.createElementNS(svg.namespaceURI, "path");
         const dx = Math.max(50, Math.abs(X - x) * 0.45);
+        const end = reverse ? X + dx : Math.max(X - dx, Math.min(0, X - 12));
+        const wing = reverse ? 8 : -8;
         path.setAttribute(
           "d",
-          `M${x} ${y} C${x + dx} ${y},${X - dx} ${Y},${X} ${Y} m-8 -5 l8 5 -8 5`,
+          `M${x} ${y} C${x + dx} ${y},${end} ${Y},${X} ${Y} m${wing} -5 l${-wing} 5 ${wing} 5`,
         );
         svg.append(path);
       }
       for (const edge of doc.links) {
         const b = cards.get(edge.to)?.node.getBoundingClientRect();
-        if (b) line(edge, { x: b.left, y: b.top + 40 * v.z });
+        if (b) line(edge, { x: b.left, right: b.right, y: b.top + 22 * v.z });
       }
       if (start) line(start, point);
     }

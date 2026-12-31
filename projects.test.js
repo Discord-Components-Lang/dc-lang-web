@@ -72,6 +72,12 @@ export async function testProjects(browser, url) {
     await tile("A").waitFor();
     await button("Fit all").click();
     await tile("Hello").getByText(/Hi /).first().waitFor();
+    for (const card of await p.locator(".tile").all()) {
+      assert(
+        await card.evaluate((node) => node.offsetHeight < 510),
+        "card exceeds layout row",
+      );
+    }
     const drag = async (a, id, b) => {
       const source = tile(a).locator(
         id ? '[data-action="' + id + '"]' : ".end .primary",

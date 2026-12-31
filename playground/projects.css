@@ -90,6 +90,10 @@ body #home {
   transform-origin: 0 0;
 }
 .tile {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  grid-template-rows: 44px 410px;
+  align-items: center;
   position: absolute;
   width: 500px;
   background: var(--card);
@@ -99,14 +103,21 @@ body #home {
   overflow: hidden;
 }
 .tile > button {
-  max-width: 56%;
+  min-width: 0;
   text-overflow: ellipsis;
   white-space: nowrap;
   display: inline-block;
   overflow: hidden;
   vertical-align: middle;
 }
+.tile > button:nth-child(2) {
+  text-align: left;
+}
+.tile > button:last-of-type {
+  grid-column: 4;
+}
 .tile > div {
+  grid-column: 1 / -1;
   height: 410px;
   background: var(--bg);
 }
