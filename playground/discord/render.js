@@ -677,6 +677,9 @@ export function drawPreview(
       ];
     let selected = new Set(options.filter((x) => x.default));
     const b = btn("", "select");
+    b.validate = () =>
+      b.disabled ||
+      selected.size >= (c.required === false ? 0 : (c.min_values ?? 1));
     b.disabled = !!c.disabled;
     const draw = () => {
       b.replaceChildren();
@@ -915,6 +918,7 @@ export function drawPreview(
       case 2: {
         n = btn("", "button s" + c.style);
         n.disabled = !!c.disabled;
+        if (c.custom_id) n.dataset.action = c.custom_id;
         n.title = c.url || c.custom_id || "";
         const contents = el("div", "contents"),
           content = el("div", "content");
@@ -1024,6 +1028,9 @@ export function drawPreview(
       case 19:
         n = el("input");
         n.type = "file";
+        n.validate = () =>
+          n.files.length >= (c.required === false ? 0 : (c.min_values ?? 1)) &&
+          n.files.length <= (c.max_values ?? 1);
         n.multiple = c.max_values > 1;
         if (Array.isArray(c.file_types))
           n.accept = c.file_types
@@ -1034,6 +1041,12 @@ export function drawPreview(
       case 22:
       case 23: {
         n = el("div", "stack");
+        if (c.type !== 23) {
+          n.tabIndex = -1;
+          n.validate = () =>
+            n.querySelectorAll(":checked").length >=
+            (c.required === false ? 0 : (c.min_values ?? 1));
+        }
         for (const o of c.options || [c]) {
           const row = el("label", "choice"),
             input = el("input");
@@ -1093,6 +1106,12 @@ export function drawPreview(
       box.setAttribute("role", "dialog");
       box.setAttribute("aria-label", data.title);
       const reset = () => {
+        if (
+          !frame.dispatchEvent(
+            new CustomEvent("dc-cancel", { bubbles: true, cancelable: true }),
+          )
+        )
+          return;
         closeMenu();
         frame.replaceChildren();
         draw();
@@ -1124,13 +1143,19 @@ export function drawPreview(
       end.append(
         btn(translate("Cancel|Отмена"), "ghost", reset),
         btn(translate("Submit|Отправить"), "primary", () => {
-          const invalid = [
-            ...body.querySelectorAll("input[type=text],textarea,.colorButton"),
-          ].filter((n) => !n.validate());
+          const invalid = [...body.querySelectorAll("*")].filter(
+            (n) => n.validate && !n.validate(),
+          );
           if (invalid.length) {
             invalid[0].focus();
             return;
           }
+          if (
+            !frame.dispatchEvent(
+              new CustomEvent("dc-submit", { bubbles: true, cancelable: true }),
+            )
+          )
+            return;
           end.replaceChildren(
             el(
               "div",

@@ -1,0 +1,503 @@
+import { files, current, changed } from "./files";
+import { matches, eventFor, reconcile } from "./cards";
+import { createPreview } from "./preview";
+
+function add(parent, tag, text = "", click) {
+  const node = document.createElement(tag);
+  node.textContent = text;
+  if (click) node.onclick = click;
+  parent.append(node);
+  return node;
+}
+export function space(host, sim, t, open, catalog) {
+  let revision = 0,
+    focus,
+    dispose,
+    linking = false;
+  function clear() {
+    revision++;
+    dispose?.();
+    dispose = focus = host.onkeydown = null;
+    host.replaceChildren();
+  }
+  async function show() {
+    clear();
+    const token = revision,
+      doc = current.document;
+    const bar = add(host, "div"),
+      viewport = add(host, "div"),
+      world = add(viewport, "div");
+    viewport.className = "viewport";
+    viewport.tabIndex = 0;
+    world.className = "world";
+    bar.className = "tools";
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    viewport.append(svg);
+    const v = (doc.view ??= {
+      x: 16,
+      y: 16,
+      z: Math.min(0.87, (innerWidth - 32) / 500),
+    });
+    const cards = new Map();
+    const button = (label, fn) => add(bar, "button", t(label), fn);
+    const search = add(bar, "input");
+    search.placeholder = t("Find a card|Найти карточку");
+    search.onkeydown = (e) => {
+      if (e.key === "Enter") {
+        const match = [...cards.values()].find((c) =>
+          c.title.textContent
+            .toLowerCase()
+            .includes(search.value.toLowerCase()),
+        );
+        if (match) focus(match.key);
+      }
+    };
+    let start, drag, point;
+    const choose = add(bar, "select");
+    const origin = add(bar, "select");
+    origin.hidden = true;
+    origin.onchange = () => {
+      if (!start || !origin.value) return;
+      const next = JSON.parse(origin.value);
+      if (
+        !valid(cards.get(start.to)) ||
+        (next.event === "submit" && cards.get(start.to)?.kind === "modal")
+      )
+        return;
+      doc.links = doc.links.filter(
+        (e) => !matches(e, start) && !matches(e, next),
+      );
+      doc.links.push({ ...next, to: start.to });
+      changed();
+      begin();
+    };
+    const link = button("Connect|Связать", () => {
+      linking = !linking;
+      show();
+    });
+    link.setAttribute("aria-pressed", linking);
+    button("Fit all|Показать всё", fit);
+    button("−", () => zoom(0.8));
+    button("+", () => zoom(1.25));
+    button("←", () => sim.back.click());
+    const edges = add(bar, "select");
+    edges.onchange = () => {
+      const edge = doc.links[edges.value];
+      if (edge) begin(edge);
+    };
+    const remove = button("Unlink|Удалить связь", () => {
+      if (start) {
+        doc.links = doc.links.filter((e) => !matches(e, start));
+        changed();
+        begin();
+      }
+    });
+    button("Cancel|Отмена", () => begin());
+    host.onkeydown = (e) => {
+      if (e.key === "Escape") begin();
+    };
+    choose.onchange = () => connect(cards.get(choose.value));
+    function valid(c) {
+      return (
+        c &&
+        c.kind !== "error" &&
+        (start?.event !== "submit" || c.kind !== "modal")
+      );
+    }
+    function begin(event) {
+      start = event;
+      point = null;
+      choose.replaceChildren(new Option(t("Target…|Цель…"), ""));
+      for (const c of cards.values()) {
+        c.node.classList.toggle("eligible", !!start && valid(c));
+        if (start && valid(c))
+          choose.add(new Option(c.title.textContent, c.key));
+      }
+      origin.hidden = !start?.to;
+      if (!origin.hidden) {
+        origin.replaceChildren(
+          new Option(t("Change source…|Сменить источник…"), ""),
+        );
+        for (const c of cards.values())
+          for (const id of c.ports.keys()) {
+            if (id === undefined && cards.get(start.to)?.kind === "modal")
+              continue;
+            origin.add(
+              new Option(
+                c.title.textContent + " · " + (id ?? t("Submit|Отправка")),
+                JSON.stringify(eventFor(c.key, id)),
+              ),
+            );
+          }
+      }
+      choose.hidden = remove.hidden = !start;
+      if (!start)
+        edges.replaceChildren(
+          new Option(t("Links|Связи") + " · " + doc.links.length, ""),
+          ...doc.links.map((e, i) => {
+            const a = cards.get(e.from),
+              b = cards.get(e.to);
+            return new Option(
+              (!a || !b || (a.ready && !a.ports.has(e.button)) ? "⚠ " : "") +
+                (a?.name || e.from.split(":")[1]) +
+                " · " +
+                (e.button ?? "submit") +
+                " → " +
+                (b?.name || e.to.split(":")[1]),
+              i,
+            );
+          }),
+        );
+      lines();
+    }
+    function connect(c) {
+      if (!start || !valid(c)) return;
+      doc.links = doc.links.filter((e) => !matches(e, start));
+      doc.links.push({ ...start, to: c.key });
+      changed();
+      begin();
+    }
+    function lines() {
+      svg.replaceChildren();
+      const base = viewport.getBoundingClientRect();
+      function line(edge, target) {
+        const a = cards.get(edge.from);
+        if (!a || !target) return;
+        const b = (a.ports.get(edge.button) || a.title).getBoundingClientRect();
+        const x = b.right - base.left,
+          y = b.top + b.height / 2 - base.top;
+        const X = target.x - base.left,
+          Y = target.y - base.top;
+        const path = document.createElementNS(svg.namespaceURI, "path");
+        const dx = Math.max(50, Math.abs(X - x) * 0.45);
+        path.setAttribute(
+          "d",
+          `M${x} ${y} C${x + dx} ${y},${X - dx} ${Y},${X} ${Y} m-8 -5 l8 5 -8 5`,
+        );
+        svg.append(path);
+      }
+      for (const edge of doc.links) {
+        const b = cards.get(edge.to)?.node.getBoundingClientRect();
+        if (b) line(edge, { x: b.left, y: b.top + 40 * v.z });
+      }
+      if (start) line(start, point);
+    }
+    const resize = new ResizeObserver(lines);
+    resize.observe(viewport);
+    dispose = () => resize.disconnect();
+    function paint() {
+      world.style.transform = `translate(${v.x}px,${v.y}px) scale(${v.z})`;
+      viewport.style.backgroundPosition = v.x + "px " + v.y + "px";
+      lines();
+    }
+    function zoom(
+      factor,
+      x = viewport.clientWidth / 2,
+      y = viewport.clientHeight / 2,
+    ) {
+      const z = Math.max(0.02, Math.min(3, v.z * factor));
+      v.x = x - ((x - v.x) * z) / v.z;
+      v.y = y - ((y - v.y) * z) / v.z;
+      v.z = z;
+      paint();
+      changed();
+    }
+    function fit() {
+      if (!cards.size) return;
+      const coords = [...cards.values()].map((c) => c.pos);
+      const xs = coords.map((p) => p.x),
+        ys = coords.map((p) => p.y);
+      const left = Math.min(...xs),
+        top = Math.min(...ys);
+      v.z = Math.min(
+        1,
+        (viewport.clientWidth - 40) / (Math.max(...xs) - left + 510),
+        (viewport.clientHeight - 40) / (Math.max(...ys) - top + 460),
+      );
+      v.x = 20 - left * v.z;
+      v.y = 20 - top * v.z;
+      paint();
+      changed();
+    }
+    focus = (key) => {
+      const c = cards.get(key);
+      if (!c) return;
+      v.z = Math.min(1, (viewport.clientWidth - 24) / 500);
+      v.x = viewport.clientWidth / 2 - (c.pos.x + 250) * v.z;
+      v.y = 32 - c.pos.y * v.z;
+      paint();
+      changed();
+      c.title.focus({ preventScroll: true });
+    };
+    viewport.onwheel = (e) => {
+      if (
+        !e.ctrlKey &&
+        e
+          .composedPath()
+          .some(
+            (n) =>
+              n.classList?.contains("frame") && n.scrollHeight > n.clientHeight,
+          )
+      )
+        return;
+      e.preventDefault();
+      const r = viewport.getBoundingClientRect();
+      zoom(Math.exp(-e.deltaY * 0.001), e.clientX - r.left, e.clientY - r.top);
+    };
+    viewport.onkeydown = (e) => {
+      if (e.key === "Escape") return begin();
+      if (e.key === "+" || e.key === "-")
+        return zoom(e.key === "+" ? 1.2 : 0.8);
+      if (
+        !e.key.startsWith("Arrow") ||
+        (e.target !== viewport && !e.target.matches(".handle"))
+      )
+        return;
+      e.preventDefault();
+      const p = cards.get(e.target.parentNode.dataset.key)?.pos || v;
+      p.x += (e.key === "ArrowRight") * 30 - (e.key === "ArrowLeft") * 30;
+      p.y += (e.key === "ArrowDown") * 30 - (e.key === "ArrowUp") * 30;
+      for (const c of cards.values()) place(c);
+      paint();
+      changed();
+    };
+    function track(e, c, event) {
+      if (e.button) return;
+      drag = { x: e.clientX, y: e.clientY, c, event };
+      e.currentTarget.setPointerCapture(e.pointerId);
+      if (event) begin(event);
+    }
+    viewport.onpointerdown = (e) => {
+      if (e.target === viewport || e.target === world) track(e);
+    };
+    viewport.onpointermove = (e) => {
+      if (!drag) return;
+      const { x, y, c, event } = drag;
+      if (event) {
+        point = { x: e.clientX, y: e.clientY };
+        lines();
+        return;
+      }
+      const p = c?.pos || v;
+      p.x += (e.clientX - x) / (c ? v.z : 1);
+      p.y += (e.clientY - y) / (c ? v.z : 1);
+      drag.x = e.clientX;
+      drag.y = e.clientY;
+      if (c) place(c);
+      paint();
+    };
+    viewport.onpointercancel = () => {
+      drag = null;
+      begin();
+    };
+    viewport.onpointerup = (e) => {
+      if (!drag) return;
+      if (drag.event) {
+        const target = document
+          .elementFromPoint(e.clientX, e.clientY)
+          ?.closest("[data-key]");
+        if (target && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 4)
+          connect(cards.get(target.dataset.key));
+        point = null;
+        lines();
+      } else changed();
+      drag = null;
+    };
+    function place(c) {
+      c.node.style.transform = `translate(${c.pos.x}px,${c.pos.y}px)`;
+    }
+    const items = [];
+    const queue = [...files.values()];
+    async function scan() {
+      while (queue.length && token === revision) {
+        const file = queue.shift(),
+          entries = await sim.scan(file);
+        items.push(...entries);
+        if (!entries.length && file.source.trim())
+          items.push({ file, key: file.id + ":?", name: "?", kind: "error" });
+      }
+    }
+    await Promise.all([scan(), scan(), scan()]);
+    if (token !== revision) return;
+    items.sort(
+      (a, b) =>
+        a.file.name.localeCompare(b.file.name) || a.name.localeCompare(b.name),
+    );
+    let modified = reconcile(
+      doc,
+      items.filter((c) => c.kind !== "error"),
+    );
+    const pending = [];
+    let workers = 0;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          const c = cards.get(entry.target.dataset.key);
+          if (c) c.visible = entry.isIntersecting;
+        }
+        pump();
+      },
+      { root: viewport },
+    );
+    dispose = () => {
+      resize.disconnect();
+      observer.disconnect();
+      for (const c of cards.values()) c.preview.error("");
+    };
+    function pump() {
+      if (token !== revision) return;
+      while (workers < 3 && pending.length) {
+        const index = pending.findIndex((c) => c.visible);
+        const c = pending.splice(Math.max(0, index), 1)[0];
+        workers++;
+        render(c).finally(() => {
+          workers--;
+          pump();
+        });
+      }
+    }
+    async function render(c) {
+      const result = await sim.draw(c);
+      if (token !== revision) return;
+      c.ready = true;
+      c.ports.clear();
+      if (!result.output && !result.partial) {
+        c.preview.error(
+          result.error || t("Preview unavailable|Превью недоступно"),
+        );
+        if (!start) begin();
+        return;
+      }
+      c.preview.catalog(catalog(), c.file.imported);
+      c.preview.render(JSON.parse(result.output || result.partial), t);
+      c.body.shadowRoot.addEventListener(
+        "dc-cancel",
+        (e) => {
+          e.preventDefault();
+          render(c);
+        },
+        { once: true },
+      );
+      const buttons = [
+        ...c.body.shadowRoot.querySelectorAll("[data-action],.end .primary"),
+      ];
+      for (const b of buttons) {
+        const id = b.dataset.action;
+        if (buttons.filter((n) => n.dataset.action === id).length > 1) {
+          c.title.title =
+            t("Ambiguous custom_id|Неоднозначный custom_id") + " " + id;
+          c.title.textContent += " ⚠ " + id;
+          continue;
+        }
+        if (b.disabled) continue;
+        c.ports.set(id, b);
+        if (linking) {
+          const event = eventFor(c.key, id);
+          b.append(" ●");
+          b.style.touchAction = "none";
+          b.style.cursor = "crosshair";
+          b.onpointerdown = (e) => track(e, null, event);
+          b.onclick = (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            if (!e.detail) {
+              begin(event);
+              choose.focus();
+            }
+          };
+        }
+      }
+      if (!start && doc.links.length) begin();
+    }
+    for (const c of items) {
+      c.node = add(world, "section");
+      c.node.dataset.key = c.key;
+      c.node.className = "tile";
+      c.node.dataset.discordTheme =
+        document.querySelector("#discord").dataset.discordTheme;
+      if (!doc.layout[c.key]) {
+        let i = cards.size;
+        const columns = Math.max(2, Math.ceil(Math.sqrt(items.length)));
+        let pos;
+        do {
+          pos = { x: (i % columns) * 580, y: Math.floor(i / columns) * 510 };
+          i++;
+        } while (
+          Object.values(doc.layout).some((p) => p.x === pos.x && p.y === pos.y)
+        );
+        doc.layout[c.key] = pos;
+        modified = true;
+      }
+      c.pos = doc.layout[c.key];
+      place(c);
+      c.ports = new Map();
+      cards.set(c.key, c);
+      const handle = add(c.node, "button", "⠿");
+      handle.className = "handle";
+      handle.onpointerdown = (e) => track(e, c);
+      handle.title = t("Move card · arrow keys|Переместить карточку · стрелки");
+      c.title = add(
+        c.node,
+        "button",
+        c.name + " · " + c.file.name + ".dc",
+        () => (start ? connect(c) : open(c)),
+      );
+      if (c.kind === "component") {
+        const context = add(c.node, "select");
+        for (const name of [
+          "auto",
+          "message",
+          "action_row",
+          "container",
+          "modal",
+          "label",
+        ])
+          context.add(new Option(name));
+        context.value = doc.settings[c.key]?.context || "auto";
+        context.onchange = () => {
+          (doc.settings[c.key] ??= {}).context =
+            context.value === "auto" ? undefined : context.value;
+          changed();
+          show();
+        };
+      }
+      add(c.node, "button", "{ }", () => sim.params(c.key)).title = t(
+        "Preview data|Данные превью",
+      );
+      c.body = add(c.node, "div");
+      c.body.onclick = (e) => {
+        if (
+          e
+            .composedPath()
+            .some((n) =>
+              ["BUTTON", "INPUT", "TEXTAREA", "SELECT", "A"].includes(
+                n.tagName,
+              ),
+            )
+        )
+          return;
+        if (start) connect(c);
+        else if (!linking) open(c);
+      };
+      c.preview = createPreview(c.body);
+      sim.bind(
+        c.body,
+        () => c.key,
+        () => linking || start,
+      );
+      c.body.shadowRoot.addEventListener("scroll", lines, true);
+      pending.push(c);
+      observer.observe(c.node);
+    }
+    if (!items.length)
+      add(
+        viewport,
+        "p",
+        t("Create a file in Editor|Создайте файл в редакторе"),
+      );
+    if (modified) changed();
+    paint();
+    begin();
+  }
+  return { show, clear, focus: (key) => focus?.(key) };
+}

@@ -1,0 +1,187 @@
+#projects,
+#space select,
+#space input {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 7px;
+  background: var(--card);
+  color: inherit;
+  max-width: 155px;
+  min-width: 0;
+  font: inherit;
+}
+#sync {
+  font-size: 12px;
+  max-width: 130px;
+}
+body #home {
+  padding-top: clamp(20px, 7vh, 80px);
+}
+#library {
+  margin-bottom: 36px;
+}
+#library > div {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--line);
+  padding: 10px 0;
+}
+#library h1 {
+  font-size: 24px;
+  letter-spacing: -0.7px;
+  margin-right: auto;
+}
+#library .newProject {
+  background: #5865f2;
+  color: white;
+  padding: 10px 16px;
+}
+#library button:first-child {
+  margin-right: auto;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+  font-size: 16px;
+}
+#library [aria-current="true"] {
+  color: #a5b2ff;
+  background: #5865f220;
+}
+#library small {
+  color: var(--muted);
+}
+#space {
+  display: flex;
+  flex-direction: column;
+  height: calc(100dvh - 57px);
+}
+.tools {
+  display: flex;
+  align-items: center;
+  padding: 8px;
+  gap: 5px;
+  flex-wrap: wrap;
+  background: var(--card);
+}
+.tools [aria-pressed="true"] {
+  background: #5865f2;
+  color: white;
+}
+.viewport {
+  position: relative;
+  overflow: clip;
+  flex: 1;
+  background: radial-gradient(var(--line) 1px, transparent 1px) 0 0/22px 22px;
+  touch-action: none;
+  outline-offset: -2px;
+}
+.viewport > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  stroke: #98a6ff;
+  stroke-width: 2;
+  fill: none;
+  pointer-events: none;
+}
+.world {
+  transform-origin: 0 0;
+}
+.tile {
+  position: absolute;
+  width: 500px;
+  background: var(--card);
+  border-radius: 15px;
+  box-shadow: 0 6px 24px #0003;
+  border: 1px solid var(--line);
+  overflow: hidden;
+}
+.tile > button {
+  max-width: 56%;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: middle;
+}
+.tile > div {
+  height: 410px;
+  background: var(--bg);
+}
+.handle {
+  cursor: grab;
+  touch-action: none;
+  font-size: 21px;
+}
+.eligible {
+  outline: 3px solid #76daad;
+}
+#simulation {
+  padding: 0;
+  border: 0;
+  border-radius: 16px;
+  background: var(--bg);
+}
+#simulation > div {
+  width: min(580px, 90vw);
+  height: min(740px, 86dvh);
+}
+#simulation::backdrop {
+  background: #0009;
+}
+@media (max-width: 980px) {
+  body nav {
+    height: 90px;
+    display: grid;
+    grid-template-columns: auto 1fr auto auto;
+    grid-template-rows: 44px 42px;
+    gap: 0;
+  }
+  nav #brand {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  nav #projects {
+    grid-column: 2;
+    grid-row: 1;
+    width: 100%;
+  }
+  nav #sync {
+    grid-column: 3;
+    grid-row: 1;
+    max-width: 85px;
+    font-size: 10px;
+  }
+  nav #actions {
+    grid-column: 4;
+    grid-row: 1;
+  }
+  nav .spacer {
+    display: none;
+  }
+  nav #play {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  nav #board {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  nav #guide {
+    grid-column: 3/5;
+    grid-row: 2;
+  }
+  body #workspace,
+  body #space {
+    height: calc(100dvh - 91px);
+  }
+  .tools {
+    font-size: 12px;
+  }
+  .tools input,
+  .tools select {
+    width: 108px;
+  }
+}

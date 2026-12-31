@@ -8,7 +8,7 @@ import { Prec } from "@codemirror/state";
 
 // Every request has its own WASM instance. Stale completions cannot replace a render.
 export function assistant(script, moduleFor, project) {
-  return (source, feature, position, signal) =>
+  return (source, feature, position, signal, options) =>
     new Promise((resolve) => {
       const module = moduleFor();
       if (!module || signal?.aborted) return resolve(null);
@@ -24,7 +24,7 @@ export function assistant(script, moduleFor, project) {
       worker.onerror = () => finish(null);
       worker.postMessage({
         module,
-        request: { ...project(), source, feature, position },
+        request: { ...project(), source, feature, position, ...options },
       });
     });
 }

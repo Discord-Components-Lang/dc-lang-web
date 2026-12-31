@@ -1,3 +1,4 @@
+import { testProjects } from "./projects.test.js";
 import { testModules } from "./modules.test.js";
 import { testImport } from "./import.test.js";
 import { chromium } from "playwright";
@@ -72,6 +73,7 @@ try {
   console.log("Python benchmark link, SDKs, tables and charts OK");
   await testImport(browser, url);
   await testModules(browser, url);
+  await testProjects(browser, url);
   const context = await browser.newContext({
     locale: "en-US",
     permissions: ["clipboard-read", "clipboard-write"],
@@ -1085,7 +1087,10 @@ message Welcome {
     () =>
       Object.keys(localStorage).some(
         (k) =>
-          k.endsWith(":Notes") && JSON.parse(localStorage[k]).target === "Two",
+          k.startsWith("dc-lang-web:v2:") &&
+          Object.values(JSON.parse(localStorage[k]).document?.files || {}).some(
+            (f) => f.name === "Notes" && f.target === "Two",
+          ),
       ),
     null,
     { timeout: 12500 },

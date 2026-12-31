@@ -9,7 +9,7 @@ const kind = (name) =>
       : name;
 
 // Keep token boundaries in the original document. Gaps include comments and whitespace.
-export function outline(text, ranges) {
+export function outline(text, ranges, reusable = false) {
   const tokens = ranges.map(([from, to]) => ({
     from,
     to,
@@ -88,7 +88,12 @@ export function outline(text, ranges) {
     const first = take(),
       name = first.value;
     if (name === "struct" && tokens[i]) structures.push(tokens[i].value);
-    if (name !== "message" && name !== "modal") continue;
+    if (
+      name !== "message" &&
+      name !== "modal" &&
+      !(reusable && name === "component")
+    )
+      continue;
     const identifier = take();
     const open = peek() === "(" ? tokens[i] : null;
     const node = {

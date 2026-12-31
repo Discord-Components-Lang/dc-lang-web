@@ -1,3 +1,8 @@
+import * as store from "./files";
+import { library } from "./library";
+import { space } from "./space";
+import { simulation } from "./simulation";
+import "./projects.css";
 import { setupImport } from "./import";
 import { draftHint, mountVisual } from "./visual.jsx";
 import { assistant } from "./assist";
@@ -5,14 +10,7 @@ import { splitter } from "./split";
 import { toCanvas } from "html-to-image";
 import welcome from "./Welcome.dc";
 import rewards from "./Rewards.dc";
-import {
-  remember,
-  recall,
-  files,
-  refreshFiles,
-  saveFile,
-  requestPersistence,
-} from "./files";
+import { remember, recall, files, saveFile, requestPersistence } from "./files";
 import { mountActions, mountFiles } from "./ui.jsx";
 import "./style.css";
 import {
@@ -70,17 +68,11 @@ function project() {
 }
 const ask = assistant(script, () => module, project);
 ask.open = (path) => load(path.slice(0, -3));
-window.addEventListener("storage", (event) => {
-  if (!event.key?.startsWith("dc-lang-web:v1:")) return;
-  refreshFiles(active);
-  if (active) render();
-});
 const openImport = setupImport(
   ask,
   (text) => {
     save();
     if (dirty) return false;
-    refreshFiles(active);
     const names = new Set(
       [...files.keys(), ...samples.map((s) => s.name)].map((n) =>
         n.toLowerCase(),
@@ -96,7 +88,16 @@ const openImport = setupImport(
   download,
   t,
 );
-const fileUI = mountFiles($("home"), $("files"), samples, load, openImport);
+const fileUI = mountFiles(
+  $("start"),
+  $("files"),
+  samples,
+  (name) => {
+    load(name);
+    location.hash = "play";
+  },
+  openImport,
+);
 const source = editor("source", schedule, $("cursor"), ask);
 const visual = mountVisual(
   $("visual"),
@@ -110,6 +111,7 @@ const visual = mountVisual(
   (name) => {
     if (selected === name) return;
     selected = name;
+    component = null;
     dirty = true;
     render();
   },
@@ -177,7 +179,13 @@ const actions = mountActions(
   $("themes"),
   $("emoji"),
   source,
-  () => JSON.stringify([active, selected]),
+  () =>
+    JSON.stringify([
+      active,
+      selected,
+      store.current?.id,
+      files.get(active)?.id,
+    ]),
   () => {
     ru = !ru;
     remember("ru", ru);
@@ -189,7 +197,14 @@ const actions = mountActions(
   (key) => {
     if (
       key &&
-      (key !== JSON.stringify([active, selected]) || answer?.name !== selected)
+      (key !==
+        JSON.stringify([
+          active,
+          selected,
+          store.current?.id,
+          files.get(active)?.id,
+        ]) ||
+        answer?.name !== selected)
     )
       return null;
     if (!answer?.output) return null;
@@ -203,7 +218,103 @@ const actions = mountActions(
       preview.render(JSON.parse(answer.output ?? answer.partial), t);
   },
 );
+const key = () => files.get(active)?.id + ":" + selected;
+let component,
+  renderVersion = 0;
+function navigate(c) {
+  if (active !== c.file.name) load(c.file.name);
+  selected = c.name;
+  component = c.kind === "component" ? c : null;
+  dirty = true;
+  save();
+  render();
+  if (!$("space").hidden) board.focus(c.key);
+}
+const sim = simulation({
+  ask,
+  t,
+  notice,
+  navigate,
+  refresh: () => {
+    render();
+    if (!$("space").hidden) board.show();
+  },
+});
+sim.bind($("preview"), key);
+$("params").onclick = () => sim.params(key());
+const board = space(
+  $("space"),
+  sim,
+  t,
+  (c) => {
+    navigate(c);
+    location.hash = "play";
+  },
+  () => catalog,
+);
+function home() {
+  save();
+  if (dirty) return;
+  active = undefined;
+  component = null;
+  cancelRender();
+  sim.reset();
+  preview.error("");
+  history.replaceState(null, "", location.pathname + location.search);
+  locale();
+}
+function switchTo(p, skip = false) {
+  if (!skip) {
+    save();
+    if (dirty) return;
+  }
+  active = undefined;
+  component = null;
+  dirty = false;
+  cancelRender();
+  sim.reset();
+  preview.error("");
+  source.text = "";
+  $("target").replaceChildren();
+  $("import-dialog").close();
+  $("import-dialog").querySelector("textarea").value = "";
+  $("import-dialog").querySelector("pre").textContent = "";
+  store.select(p);
+  history.replaceState(null, "", location.pathname + location.search + "#play");
+  locale();
+  const last = p.document.current;
+  if (files.has(last?.name)) load(last.name, last);
+  else if (files.size) load(files.keys().next().value);
+}
+function updateProjects(reload) {
+  if (reload) {
+    const p = store.current;
+    const resume = store
+      .list()
+      .find(
+        (x) =>
+          store.owner &&
+          x.owner === store.owner &&
+          x.document &&
+          x.id === recall(store.owner),
+      );
+    if (reload === "login" && resume && !location.hash.startsWith("#docs"))
+      return switchTo(resume, true);
+    if (!p.document || (p.owner && p.owner !== store.owner)) {
+      switchTo(
+        store.list().find((x) => x.document && x.owner === store.owner) ||
+          store.list().find((x) => x.document) ||
+          store.make(t("My project|Мой проект")),
+        true,
+      );
+    } else if (p.owner) switchTo(p, true);
+  }
+  library(t, switchTo, home);
+}
 function locale() {
+  updateProjects(false);
+  $("params").title = t("Preview data|Данные превью");
+  $("previous").title = t("Back|Назад");
   visual();
   fileUI(t, active);
   actions(t, !!answer?.output);
@@ -220,6 +331,7 @@ function locale() {
     .forEach((n) => (n.textContent = t(n.dataset.t)));
   document.querySelectorAll("[data-tip]").forEach(tip);
   route();
+  if (!$("space").hidden && module) board.show();
   if (answer) display(answer);
 }
 function route() {
@@ -236,25 +348,29 @@ function route() {
       ask,
       notice,
     );
-  $("home").hidden = docs || !!active;
-  $("workspace").hidden = docs || !active;
+  const canvas = location.hash === "#space";
+  if (canvas && $("space").hidden && module) board.show();
+  if (!canvas) board.clear();
+  $("space").hidden = !canvas;
+  $("board").classList.toggle("active", canvas);
+  $("home").hidden = docs || canvas || !!active;
+  $("workspace").hidden = docs || canvas || !active;
   $("docs").hidden = !docs;
 
   $("guide").classList.toggle("active", docs);
-  $("play").classList.toggle("active", !docs);
-  document.title = "DC Lang · " + $(docs ? "guide" : "play").textContent;
+  $("play").classList.toggle("active", !docs && !canvas);
+  document.title =
+    "DC Lang · " + $(docs ? "guide" : canvas ? "board" : "play").textContent;
   window.scrollTo(0, 0);
 }
-window.onhashchange = route;
+window.onhashchange = () => {
+  save();
+  route();
+  if (!active) updateProjects(false);
+};
 $("brand").onclick = (event) => {
   event.preventDefault();
-  save();
-  if (dirty) return;
-  active = undefined;
-  remember("current", null);
-  cancelRender();
-  history.replaceState(null, "", location.pathname + location.search);
-  locale();
+  home();
 };
 function notice(s) {
   clearTimeout(toastTimer);
@@ -279,7 +395,13 @@ document.addEventListener(
 );
 function save() {
   if (!active) return;
-  remember("current", { name: active, ...source.position });
+  const doc = store.current.document;
+  if (!doc) return;
+  const position = { name: active, ...source.position };
+  if (JSON.stringify(doc.current) !== JSON.stringify(position)) {
+    doc.current = position;
+    if (!dirty) store.changed();
+  }
   if (!dirty) return;
   dirty = !saveFile(active, source.text, selected);
   if (dirty && $("save-error").hidden)
@@ -297,8 +419,8 @@ function load(name, position) {
   requestPersistence();
   save();
   if (active === name) return;
-  refreshFiles(active);
   active = name;
+  component = null;
   const sample = samples.find((s) => s.name === name);
   const draft = files.get(name);
   selected = draft?.target ?? sample?.name ?? "Main";
@@ -325,6 +447,7 @@ function load(name, position) {
 
 $("target").onchange = () => {
   selected = $("target").value;
+  component = null;
   dirty = true;
   render();
 };
@@ -451,6 +574,7 @@ async function exportFile(format, action) {
   }
 }
 function cancelRender() {
+  renderVersion++;
   clearTimeout(timer);
   clearTimeout(timeout);
   worker?.terminate();
@@ -465,13 +589,39 @@ function cancelRender() {
 function schedule() {
   if (!$("visual").hidden) updateHistory();
   dirty = true;
+  save();
   cancelRender();
   timer = setTimeout(render, 180);
 }
 function render() {
   cancelRender();
   if (!module || !active) return;
+  save();
+  const version = renderVersion;
+  const file = files.get(active);
+  if (component || store.current.document.reusable?.includes(key())) {
+    sim.scan(file).then(async (cards) => {
+      if (version !== renderVersion) return;
+      component = cards.find((c) => c.key === key() && c.kind === "component");
+      if (!component) {
+        selected = "";
+        render();
+        return;
+      }
+      const r = await sim.draw(component);
+      if (version !== renderVersion) return;
+      display({
+        ...r,
+        name: selected,
+        names: cards.map((c) => c.name),
+        partial: r.output,
+        output: null,
+      });
+    });
+    return;
+  }
   const request = {
+    input: store.current.document.settings[key()]?.input,
     ...project(),
     source: source.text,
     name: selected,
@@ -501,6 +651,7 @@ function display(r) {
     if (selected !== r.name) {
       selected = r.name;
       dirty = true;
+      save();
     }
   } else
     $("target").replaceChildren(
@@ -548,9 +699,10 @@ function display(r) {
     );
   else preview.error(msg, check.onclick);
 }
+store.init(t, samples, updateProjects);
 locale();
 if (recall("visual") === true) mode(true);
-const last = recall("current");
+const last = store.current.document.current;
 if (files.has(last?.name)) load(last.name, last);
 
 fetch("core.wasm")
@@ -558,6 +710,7 @@ fetch("core.wasm")
   .then((buf) => WebAssembly.compile(buf))
   .then((m) => {
     module = m;
+    if (!$("space").hidden) board.show();
     visual();
     if (!$("docs").hidden) route();
     if (active) render();

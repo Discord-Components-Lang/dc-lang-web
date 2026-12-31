@@ -107,7 +107,7 @@ function describeError(e, operation) {
 import { createPortal } from "react-dom";
 import { Settings, ChevronDown } from "lucide";
 import { Icon } from "./icon";
-import { recall, remember } from "./files";
+import { account, recall, remember } from "./files";
 const snowflake = /^[1-9]\d{16,19}$/;
 export function Account({ toggleLanguage, ...props }) {
   const { t, notice, documentKey, onEmoji } = props;
@@ -118,6 +118,15 @@ export function Account({ toggleLanguage, ...props }) {
     if (!config) return;
     try {
       const { data } = connect().auth.onAuthStateChange((_, s) => {
+        queueMicrotask(() =>
+          account(
+            s?.user?.identities?.some((i) => i.provider === "discord")
+              ? s.user.id
+              : "",
+            (actor, changes) =>
+              rpc("dc_projects", { actor, changes }, Date.now() + 10000),
+          ),
+        );
         const identity = s?.user?.identities?.find(
           (i) => i.provider === "discord",
         );

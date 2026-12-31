@@ -3,7 +3,7 @@ import { Account } from "./account";
 // are included. Project CSS replaces Tailwind utilities.
 import { Icon } from "./icon";
 import { EmojiPicker } from "./emoji";
-import { files, refreshFiles } from "./files";
+import { files, current } from "./files";
 import * as React from "react";
 import {
   Palette,
@@ -247,7 +247,6 @@ function FileList({ importJson, t, active, samples, openFile, home = false }) {
       .trim()
       .replace(/\.dc$/i, "")
       .trim();
-    refreshFiles(active);
     if (!name || /[\\/:*?"<>|\x00-\x1f]/.test(name) || /^\.+$/.test(name))
       return setError(t("Enter a valid filename|Введите допустимое имя файла"));
     if (
@@ -379,7 +378,6 @@ function FileMenu(props) {
     <Popover.Root
       open={open}
       onOpenChange={(value) => {
-        if (value) refreshFiles(props.active);
         setOpen(value);
       }}
     >
@@ -419,7 +417,7 @@ export function mountFiles(home, node, samples, openFile, importJson) {
       active ? (
         createPortal(<FileMenu {...props} />, node)
       ) : (
-        <FileList {...props} home />
+        <FileList key={current.id} {...props} home />
       ),
     );
   };

@@ -30,6 +30,7 @@ try {
   ]
     .map((x) => Buffer.from(JSON.stringify(x)).toString("base64url"))
     .join(".");
+  const projects = new Map();
   let guildReads = 0;
   let reads = 0;
   let catalogAttempts = 0;
@@ -74,6 +75,16 @@ try {
     }
     if (path === "/auth/v1/user") return reply(user);
     if (path === "/auth/v1/logout") return reply({});
+    if (path === "/rest/v1/rpc/dc_projects") {
+      const { actor, changes } = req.postDataJSON();
+      assert.equal(actor, user.id);
+      for (const c of changes) {
+        assert(!JSON.stringify(c).includes(jwt));
+        if (c.version === (projects.get(c.id)?.version || 0))
+          projects.set(c.id, { ...c, version: c.version + 1 });
+      }
+      return reply([...projects.values()]);
+    }
     if (path === "/rest/v1/rpc/dc_submit") {
       const job = req.postDataJSON();
       if (job.op === "catalog") {
@@ -326,9 +337,40 @@ try {
     "External media, fallback and server emoji in buttons and menu items OK",
   );
 
+  await p.click("#brand");
+  await p.locator("#library").getByText("Copy to account").first().click();
+  await p.locator("#sync").getByText("Synced").waitFor();
+  assert.equal(projects.size, 1);
+  await ctx.setOffline(true);
+  await p.click("#source .cm-content");
+  await p.keyboard.press("Control+a");
+  await p.keyboard.insertText('message Offline { text("offline copy") }');
+  await p.locator("#preview").getByText("offline copy").waitFor();
+  const [remote] = projects.values();
+  remote.version++;
+  remote.mutation = "from-another-device";
+  remote.document.name = "Cloud copy";
+  await ctx.setOffline(false);
+  await p.locator("#sync").getByText("Conflict").waitFor();
+  await p.click("#sync");
+  await p.getByText("Use local").click();
+  await p.locator("#sync").getByText("Synced").waitFor();
+  assert.equal(projects.size, 2);
+  await p.reload({ waitUntil: "networkidle" });
+  await p.locator("#preview").getByText("offline copy").waitFor();
+  console.log(
+    "Account copy, offline edit, cloud conflict, retry and reload OK",
+  );
   await p.click(".account-trigger");
   await p.getByText("Sign out", { exact: true }).click();
   await p.getByText("Sign in to send").waitFor();
+  assert.equal(
+    await p
+      .locator("#projects option")
+      .filter({ hasText: "Cloud copy" })
+      .count(),
+    0,
+  );
   assert.deepEqual(errors, []);
   assert.deepEqual(unexpected, []);
   console.log(

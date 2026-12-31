@@ -5,7 +5,7 @@
   "scripts": {
     "build": "cargo build --locked --release --target wasm32-unknown-unknown --lib && python3 playground/discord/emoji.py && node build.js",
     "start": "python3 -m http.server 4173 --bind 127.0.0.1 -d dist",
-    "test": "npm run build && cargo test --locked && cargo build --locked && node test.js",
+    "test": "node --test model.test.js && npm run build && cargo test --locked && cargo build --locked && node test.js",
     "test:discord": "SUPABASE_URL=https://fixture.supabase.co SUPABASE_PUBLISHABLE_KEY=sb_publishable_fake DISCORD_CLIENT_ID=123456789012345678 node build.js --fixture && node discord.test.js"
   },
   "dependencies": {

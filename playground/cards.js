@@ -1,0 +1,108 @@
+import { outline } from "./blocks";
+export function declarations(file, ranges) {
+  const { source, id } = file;
+  let roots;
+  try {
+    roots = outline(source, ranges, true).roots;
+  } catch {
+    roots = ranges.flatMap(([a, b], i) => {
+      const name = source.slice(a, b),
+        next = ranges[i + 1];
+      if (!next || !["component", "message", "modal"].includes(name)) return [];
+      const title = source.slice(...next);
+      return /^\w+$/.test(title) ? [{ name, title }] : [];
+    });
+  }
+  return roots.map((root) => ({
+    key: id + ":" + root.title,
+    name: root.title,
+    kind: root.name,
+    file,
+    root,
+  }));
+}
+export function wrapper({ root, file, name }, context) {
+  const params = root.close
+    ? file.source.slice(root.identifier.to, root.close.to)
+    : "()";
+  const body =
+    name + "(" + (root.fields || []).map((f) => f.first.value).join(", ") + ")";
+  const nested =
+    context === "message"
+      ? body
+      : context === "label"
+        ? 'label("Preview") { ' + body + " }"
+        : context + " { " + body + " }";
+  const header = ["modal", "label"].includes(context)
+    ? "modal WebPreview(" +
+      params.trim().slice(1, -1) +
+      (root.fields?.length ? ", " : "") +
+      'title="Preview", custom_id="preview")'
+    : "message WebPreview" + params;
+  return (
+    file.source +
+    "\n" +
+    header +
+    " { " +
+    (context === "modal" ? body : nested) +
+    " }"
+  );
+}
+export function reconcile(doc, items) {
+  const names = items.map((c) => c.key);
+  const fingerprints = {};
+  // Only carry edges across a rename when the declaration body still matches.
+  for (const { file, root, key } of items) {
+    if (!root.last) continue;
+    const text =
+      root.name + file.source.slice(root.identifier.to, root.last.to);
+    let hash = 0;
+    for (let i = 0; i < text.length; i++)
+      hash = (Math.imul(hash, 31) + text.charCodeAt(i)) | 0;
+    fingerprints[key] = hash;
+  }
+  const previous = doc.names || [];
+  for (const c of items) {
+    if (previous.includes(c.key)) continue;
+    const prefix = c.file.id + ":";
+    const lost = previous.filter(
+      (k) => k.startsWith(prefix) && !names.includes(k),
+    );
+    if (
+      lost.length !== 1 ||
+      names.filter((k) => k.startsWith(prefix) && !previous.includes(k))
+        .length !== 1
+    )
+      continue;
+    const old = lost[0];
+    if (
+      fingerprints[c.key] === undefined ||
+      doc.fingerprints?.[old] !== fingerprints[c.key]
+    )
+      continue;
+    for (const edge of doc.links)
+      for (const side of ["from", "to"])
+        if (edge[side] === old) edge[side] = c.key;
+    for (const map of [doc.layout, doc.settings])
+      if (map[old]) {
+        map[c.key] = map[old];
+        delete map[old];
+      }
+  }
+  doc.reusable = items.filter((c) => c.kind === "component").map((c) => c.key);
+  const changed =
+    JSON.stringify(previous) !== JSON.stringify(names) ||
+    Object.keys(fingerprints).some(
+      (key) => doc.fingerprints?.[key] !== fingerprints[key],
+    );
+  doc.names = names;
+  doc.fingerprints = fingerprints;
+  return changed;
+}
+export function eventFor(from, button) {
+  return button == null
+    ? { from, event: "submit" }
+    : { from, event: "click", button };
+}
+export const matches = (a, b) =>
+  a.from === b.from && a.event === b.event && a.button === b.button;

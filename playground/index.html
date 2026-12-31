@@ -18,15 +18,25 @@
         <a id="brand" href="#home"
           ><img src="logo.svg" alt="DC Lang" width="147"
         /></a>
+        <select id="projects"></select
+        ><button id="sync"></button>
         <a href="#play" id="play"><span data-t="Editor|Редактор"></span></a>
+        <a href="#space" id="board"
+          ><span data-t="Space|Пространство"></span
+        ></a>
         <a href="#docs" id="guide"
-          ><span data-t="Documentation|Справочник"></span
+          ><span data-t="Documentation|Документация"></span
         ></a>
         <div class="spacer"></div>
         <div id="actions"></div>
       </nav>
     </header>
-    <main id="home"></main>
+    <main id="home">
+      <section id="library"></section>
+      <div id="start"></div>
+    </main>
+    <main hidden id="space"></main>
+    <dialog id="simulation"><div></div></dialog>
     <main id="workspace" hidden>
       <section id="editor">
         <div class="bar">
@@ -80,6 +90,8 @@
       ></div>
       <section id="discord" data-discord-theme="darker">
         <div class="bar">
+          <button id="previous" hidden>←</button
+          ><button id="params">{ }</button>
           <select id="target" disabled></select>
           <span class="spacer"></span>
           <div class="switch">
