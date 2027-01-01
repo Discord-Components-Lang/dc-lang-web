@@ -35,7 +35,7 @@ Edit a .dc message or modal, set defaults in the declaration and copy or downloa
 
 ## Build locally
 
-Check out dc-lang-web, dc-lang-intellij (62c0034) and dc-lang-rust (85ef1cb, including crates/core and crates/lsp) as siblings. Use stable Rust with rustup, Node.js 24+ with npm and Python 3. Run from dc-lang-web.
+Check out dc-lang-web, dc-lang-intellij (62c0034) and dc-lang-rust (f61b7d7, including crates/core and crates/lsp) as siblings. Use stable Rust with rustup, Node.js 24+ with npm and Python 3. Run from dc-lang-web.
 
 ```sh
 rustup target add wasm32-unknown-unknown

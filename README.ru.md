@@ -35,7 +35,7 @@ message Hello(name: String = "Ada") {
 
 ## Локальная сборка
 
-Разместите рядом dc-lang-web, dc-lang-intellij (62c0034), dc-lang-rust (85ef1cb) с crates/core и crates/lsp. Нужны стабильный Rust с rustup, Node.js 24+ с npm и Python 3. Выполните в dc-lang-web.
+Разместите рядом dc-lang-web, dc-lang-intellij (62c0034), dc-lang-rust (f61b7d7) с crates/core и crates/lsp. Нужны стабильный Rust с rustup, Node.js 24+ с npm и Python 3. Выполните в dc-lang-web.
 
 ```sh
 rustup target add wasm32-unknown-unknown

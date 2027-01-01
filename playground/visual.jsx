@@ -140,7 +140,50 @@ function stringValue(raw) {
     return;
   }
 }
-const colorLiteral = /^hex\("#[\da-f]{6}"\)$/i;
+function colorLiteral(node, spec, tokens) {
+  const { key, first, eq, last } = spec;
+  const numeric =
+    (node.name === "container" && key === "color") ||
+    (node.name === "color_picker" && key === "default");
+  const start = eq ? tokens.indexOf(eq) + 1 : tokens.indexOf(first);
+  const parts = tokens.slice(start, tokens.indexOf(last) + 1);
+  const raw = parts.map((token) => token.value).join("");
+  const hex = /^hex\("(#[\da-fA-F]{6})"\)$/.exec(raw);
+  if (hex && parts.length === 4) {
+    return {
+      value: hex[1].toUpperCase(),
+      changes: (next) => [[parts[2], JSON.stringify(next)]],
+    };
+  }
+  if (parts.length === 8 && /^rgb\(\d+,\d+,\d+\)$/.test(raw)) {
+    const channels = [parts[2], parts[4], parts[6]];
+    if (channels.some((c) => Number(c.value) > 255)) return;
+    return {
+      value:
+        "#" +
+        channels
+          .map((c) => Number(c.value).toString(16).padStart(2, "0"))
+          .join("")
+          .toUpperCase(),
+      changes: (next) =>
+        channels.map((c, i) => [
+          c,
+          String(parseInt(next.slice(1 + i * 2, 3 + i * 2), 16)),
+        ]),
+    };
+  }
+  if (
+    numeric &&
+    parts.length === 1 &&
+    /^\d+$/.test(raw) &&
+    Number(raw) <= 0xffffff
+  ) {
+    return {
+      value: "#" + Number(raw).toString(16).padStart(6, "0").toUpperCase(),
+      changes: (next) => [[last, String(parseInt(next.slice(1), 16))]],
+    };
+  }
+}
 const styles = buttons.filter((b) => b !== "premium");
 function ButtonStyle({ value, t, change, choices = styles }) {
   const label =
@@ -291,8 +334,7 @@ function MenuEntry({
   );
 }
 
-function ColorField({ token, commit, t }) {
-  const value = token.value.slice(1, -1);
+function ColorField({ value, commit, t }) {
   const [hex, setHex] = React.useState(value);
   function update(next) {
     setHex(next);
@@ -315,7 +357,7 @@ function ColorField({ token, commit, t }) {
         onChange={(e) =>
           update(e.target.value.replace(/^([\da-f]{6})$/i, "#$1"))
         }
-        onBlur={() => setHex(token.value.slice(1, -1))}
+        onBlur={() => setHex(value)}
       />
     </span>
   );
@@ -429,15 +471,30 @@ function Builder({
   }
   // Literal edits leave the tree intact, including focus and caret in the active field.
   function edit(token, value) {
-    const delta = value.length - token.value.length;
-    source.replace(token.from, token.to, value);
-    token.value = value;
-    token.to += delta;
-    for (const next of tokens)
-      if (next.from > token.from) {
-        next.from += delta;
-        next.to += delta;
+    editLiterals([[token, value]]);
+  }
+  // Apply all three RGB channels in one undo step, preserving gaps and comments.
+  function editLiterals(changes) {
+    const from = changes[0][0].from;
+    const to = changes.at(-1)[0].to;
+    let insert = "";
+    let cursor = from;
+    for (const [token, value] of changes) {
+      insert += source.slice(cursor, token.from) + value;
+      cursor = token.to;
+    }
+    source.replace(from, to, insert);
+    let delta = 0,
+      index = 0;
+    for (const token of tokens) {
+      token.from += delta;
+      if (token === changes[index]?.[0]) {
+        const value = changes[index++][1];
+        delta += value.length - token.value.length;
+        token.value = value;
       }
+      token.to += delta;
+    }
   }
   function valueOf({ first, eq, last }) {
     return source.slice(eq ? eq.to : first.from, last.to).trim();
@@ -622,7 +679,19 @@ function Builder({
       </button>
     );
     const literal = value === raw ? stringValue(raw) : undefined;
-    if (typeof literal === "string") {
+    const color = colorLiteral(node, spec, tokens);
+    if (color) {
+      control = (
+        <ColorField
+          value={color.value}
+          t={t}
+          commit={(next) => {
+            editLiterals(color.changes(next));
+            redraw();
+          }}
+        />
+      );
+    } else if (typeof literal === "string") {
       const Input =
         name === "text" || literal.includes("\n") ? "textarea" : "input";
       control = (
@@ -650,15 +719,6 @@ function Builder({
             if (/^\d+$/.test(e.target.value)) edit(last, e.target.value);
           }}
           onBlur={(e) => (e.target.value = last.value)}
-        />
-      );
-    } else if (colorLiteral.test(value)) {
-      const color = tokens[tokens.indexOf(last) - 1];
-      control = (
-        <ColorField
-          token={color}
-          t={t}
-          commit={(next) => edit(color, JSON.stringify(next))}
         />
       );
     }
@@ -882,8 +942,8 @@ function Builder({
       (!error &&
         name === "container" &&
         node.fields.length === 1 &&
-        node.fields[0].first.value === "color" &&
-        colorLiteral.test(valueOf(node.fields[0])));
+        node.fields[0].key === "color" &&
+        !!colorLiteral(node, node.fields[0], tokens));
     const move = (start, end) =>
       replace(reorder(source.text, siblings, start, end));
     function toggle() {

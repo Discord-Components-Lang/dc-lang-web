@@ -334,6 +334,33 @@ try {
   assert(changed.indexOf("Last block") < changed.indexOf("Hello"));
   assert(changed.indexOf("Last block") < changed.indexOf("action_row"));
   assert(changed.includes('secondary("View profile", "profile")'));
+  const colors = `message Colors {
+    container(color=171) { text("Decimal") }
+    container(hex("#0000ab")) { text("Hex") }
+    container(color=rgb(0, 0, 171)) { text("RGB") }
+}
+modal Palette(title="Palette", custom_id="palette") {
+    label("Shade") { color_picker("shade", default=171) }
+    label("Name") { short("name", max_length=171) }
+}`;
+  await edit("source", colors);
+  await check("Decimal");
+  await p.click("#design");
+  const swatches = visual.locator('input[type="color"]');
+  await swatches.first().waitFor();
+  assert.deepEqual(await swatches.evaluateAll(nodes => nodes.map(n => n.value)), Array(4).fill("#0000ab"));
+  assert.equal(await visual.locator('input[type="number"]').inputValue(), "171");
+  for (const field of await visual.locator(".block-color input[type=text]").all()) {
+    await field.fill("#FF1001");
+    await field.blur();
+    assert.equal(await field.inputValue(), "#FF1001");
+  }
+  await p.click("#code");
+  assert.equal((await download("dc", "LevelUp")).toString(), colors
+    .replace("color=171", "color=16715777")
+    .replace("#0000ab", "#FF1001")
+    .replace("rgb(0, 0, 171)", "rgb(255, 16, 1)")
+    .replace("default=171", "default=16715777"));
   const reusable = `component Hello(who: String) { text("Hi $who") }
 component Pair(xs: List<String>, show=true) {
     if show { for person in xs { Hello(who=person) } }
