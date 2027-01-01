@@ -73,7 +73,7 @@ export async function testImport(browser, url) {
             type: 2,
             style: 2,
             label: "",
-            emoji: { name: "go", id: "123", animated: false },
+            emoji: { name: "go", id: "123" },
             action_set_id: "42",
           },
         ],
