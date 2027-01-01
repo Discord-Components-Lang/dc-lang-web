@@ -52,13 +52,28 @@ export function drawPreview(
     if (fn) b.onclick = fn;
     return b;
   }
-  const emoji = (x) =>
-    x
-      ? (x.id
-          ? (custom.get(x.id)?.code ??
-            "<" + (x.animated ? "a" : "") + ":" + x.name + ":" + x.id + ">")
-          : x.name) + " "
-      : "";
+  function appendEmoji(node, item) {
+    const img = document.createElement("img");
+    img.alt = ":" + item.name + ":";
+    img.referrerPolicy = "no-referrer";
+    img.onerror = () => img.replaceWith(":" + item.name + ":");
+    img.src = item.url;
+    img.className = "unicodeEmoji";
+    node.append(img);
+  }
+  // Imported labels and media stay local. Only a structured emoji can
+  // resolve to a catalog image or a validated Discord CDN URL.
+  function appendLabel(node, { emoji, label }) {
+    if (emoji?.id) {
+      const code = `<${emoji.animated ? "a" : ""}:${emoji.name}:${emoji.id}>`;
+      const item =
+        custom.get(emoji.id) || (navigator.onLine && serverEmoji(code));
+      if (item) appendEmoji(node, item);
+      else node.append(":" + emoji.name + ":");
+      node.append(" ");
+    } else if (emoji) unicode(node, emoji.name + " ");
+    if (label) richText(node, label);
+  }
   const color = (v) =>
     "#" + (Number(v) & 0xffffff).toString(16).padStart(6, "0");
 
@@ -69,13 +84,7 @@ export function drawPreview(
       const item = custom.get(m[1]) || (navigator.onLine && serverEmoji(m[0]));
       if (!item) continue;
       unicode(node, s.slice(at, m.index));
-      const img = document.createElement("img");
-      img.alt = item.code;
-      img.referrerPolicy = "no-referrer";
-      img.onerror = () => img.replaceWith(":" + item.name + ":");
-      img.src = item.url;
-      img.className = "unicodeEmoji";
-      node.append(img);
+      appendEmoji(node, item);
       at = m.index + m[0].length;
     }
     unicode(node, s.slice(at));
@@ -683,10 +692,16 @@ export function drawPreview(
     b.disabled = !!c.disabled;
     const draw = () => {
       b.replaceChildren();
+      if (selected.size) {
+        for (const option of selected) {
+          if (b.hasChildNodes()) b.append(", ");
+          appendLabel(b, option);
+        }
+        return;
+      }
       richText(
         b,
-        [...selected].map((x) => emoji(x.emoji) + x.label).join(", ") ||
-          c.placeholder ||
+        c.placeholder ||
           (!data.flags ? translate("Choose an option|Выберите нужное") : "") ||
           {
             5: translate("Select a user|Выберите участника"),
@@ -706,21 +721,18 @@ export function drawPreview(
           el("div", "sub", translate("Sample data|Демонстрационные данные")),
         );
       for (const o of options) {
-        const entry = btn(
-          emoji(o.emoji) + o.label,
-          selected.has(o) ? "chosen" : "",
-          () => {
-            if (selected.has(o) && (c.min_values === 0 || c.max_values > 1))
-              selected.delete(o);
-            else if ((c.max_values ?? 1) === 1) {
-              selected.clear();
-              selected.add(o);
-              closeMenu();
-            } else if (selected.size < c.max_values) selected.add(o);
-            entry.classList.toggle("chosen", selected.has(o));
-            draw();
-          },
-        );
+        const entry = btn("", selected.has(o) ? "chosen" : "", () => {
+          if (selected.has(o) && (c.min_values === 0 || c.max_values > 1))
+            selected.delete(o);
+          else if ((c.max_values ?? 1) === 1) {
+            selected.clear();
+            selected.add(o);
+            closeMenu();
+          } else if (selected.size < c.max_values) selected.add(o);
+          entry.classList.toggle("chosen", selected.has(o));
+          draw();
+        });
+        appendLabel(entry, o);
         if (o.description) entry.append(el("div", "sub", o.description));
         n.append(entry);
       }
@@ -824,8 +836,9 @@ export function drawPreview(
     return b;
   }
   function action(c) {
-    const caption = el("span", "", emoji(c.emoji) + c.label),
+    const caption = el("span"),
       link = c.style === 3;
+    appendLabel(caption, c);
     const target = link
       ? c.url || translate("Missing URL|Укажите url")
       : c.custom_id || translate("Missing custom_id|Укажите custom_id");
@@ -922,13 +935,10 @@ export function drawPreview(
         n.title = c.url || c.custom_id || "";
         const contents = el("div", "contents"),
           content = el("div", "content");
-        content.append(
-          el(
-            "div",
-            "label",
-            emoji(c.emoji) + (c.label ?? (c.style === 6 ? "◆ Premium" : "")),
-          ),
-        );
+        const label = el("div", "label");
+        appendLabel(label, c);
+        if (c.label == null && c.style === 6) label.append("◆ Premium");
+        content.append(label);
         if (c.style === 5)
           content.append(
             icon(

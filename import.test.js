@@ -44,6 +44,8 @@ export async function testImport(browser, url) {
     ]);
     assert.equal(readFileSync(await download.path(), "utf8"), source);
     await dialog.locator(".create").click();
+    await page.locator("#visual [data-kind]").first().waitFor();
+    await page.click("#code");
     await page
       .locator("#source .cm-content")
       .getByText(/Imported/)
@@ -143,6 +145,49 @@ export async function testImport(browser, url) {
   await page.click("#import-dialog .create");
   await page.locator("#preview").getByText("Local preview").waitFor();
   assert.deepEqual(requests, []);
+  await page.route("https://cdn.discordapp.com/emojis/**", (route) =>
+    route.fulfill({ path: "playground/bot.svg" }),
+  );
+  await page.click("#file");
+  await page.click(".import-json:visible");
+  const id = "1587566803666870392";
+  const cdn = `https://cdn.discordapp.com/emojis/${id}.png?size=64`;
+  await page.fill(
+    "#import-dialog textarea",
+    JSON.stringify({
+      flags: 32768,
+      components: [
+        {
+          type: 9,
+          components: [{ type: 10, content: "Channel" }],
+          accessory: {
+            type: 2,
+            style: 2,
+            custom_id: "next",
+            emoji: { name: "perexod", id, animated: false },
+          },
+        },
+      ],
+    }),
+  );
+  await page.click("#import-dialog .create");
+  for (const selector of ["#visual .field-emoji", "#preview .button"]) {
+    const img = page.locator(selector + " img");
+    await img.waitFor();
+    assert.equal(await img.getAttribute("src"), cdn);
+    assert.ok(
+      await img.evaluate(async (image) => {
+        await image.decode();
+        return image.naturalWidth > 0;
+      }),
+    );
+  }
+  assert.deepEqual([...new Set(requests)], [cdn]);
+  await page.click("#code");
+  assert.match(
+    await page.locator("#source .cm-content").innerText(),
+    /<:perexod:1587566803666870392>/,
+  );
   await page.close();
   console.log("Discord JSON imports, downloads and offline previews OK");
 }

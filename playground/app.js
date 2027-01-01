@@ -82,7 +82,7 @@ const openImport = setupImport(
     for (let i = 2; names.has(name.toLowerCase()); i++) name = "Imported" + i;
     saveFile(name, text, "Imported", true);
     load(name);
-    mode(false);
+    mode(true);
     return true;
   },
   download,
@@ -170,7 +170,7 @@ let catalog = [];
 function updateCatalog() {
   const local = files.get(active)?.imported;
   source.catalog(local ? [] : catalog);
-  visual.catalog(local ? null : catalog);
+  visual.catalog(catalog);
   preview.catalog(catalog, local);
 }
 const actions = mountActions(
