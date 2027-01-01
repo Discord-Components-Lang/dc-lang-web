@@ -4,10 +4,11 @@ import { chromium } from "playwright";
 import { pathToFileURL } from "node:url";
 
 export async function testProjects(browser, url) {
-  const p = await browser.newPage({
+  const context = await browser.newContext({
     locale: "en",
     viewport: { width: 1500, height: 950 },
   });
+  const p = await context.newPage();
   const errors = [];
   p.on("pageerror", (e) => {
     errors.push(e.message);
@@ -47,12 +48,19 @@ export async function testProjects(browser, url) {
     const tile = (name) => p.locator('.tile[data-key$=":' + name + '"]');
     const preview = p.locator("#preview");
     await preview.locator('[data-action="go"]').waitFor();
-    const snapshots = () =>
-      p.evaluate(() =>
+    const snapshots = async () => {
+      await p.waitForFunction(
+        () =>
+          !Object.keys(localStorage).some((k) =>
+            k.startsWith("dc-lang-web:draft:"),
+          ),
+      );
+      return p.evaluate(() =>
         Object.keys(localStorage)
           .filter((k) => k.startsWith("dc-lang-web:v2:"))
           .map((k) => JSON.parse(localStorage[k]).document),
       );
+    };
     async function exports() {
       const outputs = [];
       for (const ext of ["dc", "json"]) {
@@ -168,6 +176,57 @@ export async function testProjects(browser, url) {
     await p.click(".account-trigger");
     await p.click("#lang");
     await p.locator("#board").getByText("Пространство").waitFor();
+    // Hold the commit lock until both windows have made independent edits.
+    const tab = await p.context().newPage();
+    tab.setDefaultTimeout(10000);
+    await tab.goto(url + "#play");
+    await tab.locator("#source .cm-content").waitFor();
+    await tab.evaluate(async () => {
+      const k = Object.keys(localStorage).find(
+        (k) =>
+          k.startsWith("dc-lang-web:v2:") &&
+          JSON.parse(localStorage[k]).document?.name === "Other",
+      );
+      await new Promise((ready) =>
+        navigator.locks.request(
+          k,
+          () =>
+            new Promise((resolve) => {
+              window.release = resolve;
+              ready();
+            }),
+        ),
+      );
+    });
+    await p.click("#play");
+    for (const [page, text] of [
+      [p, "left"],
+      [tab, "right"],
+    ]) {
+      await page.click("#source .cm-content");
+      await page.keyboard.press("Control+a");
+      await page.keyboard.insertText('message Item0 { text("' + text + '") }');
+    }
+    await tab.evaluate(() => window.release());
+    await p.locator("#sync").getByText("Конфликт").waitFor();
+    await p.click("#sync");
+    await p.locator(".compare").press("Enter");
+    await p
+      .locator("#comparison")
+      .getByText(/Другая вкладка/)
+      .first()
+      .waitFor();
+    await p.locator("#comparison .apply").press("Enter");
+    await p.locator("#comparison").waitFor({ state: "detached" });
+    await tab.close();
+    const docs = (await snapshots()).filter((d) => d.name.startsWith("Other"));
+    assert.deepEqual(docs.map((d) => Object.values(d.files)[0].source).sort(), [
+      'message Item0 { text("left") }',
+      'message Item0 { text("right") }',
+    ]);
+    console.log(
+      "Simultaneous guest edits, keyboard comparison and both copies OK",
+    );
     assert.deepEqual(errors, []);
     console.log(
       "Projects: v1, isolation, components, drag, cycle, form, cancel, reload, narrow viewport OK",
@@ -176,7 +235,7 @@ export async function testProjects(browser, url) {
     console.error((await p.locator("body").innerText()).slice(0, 800));
     throw e;
   } finally {
-    await p.close();
+    await context.close();
   }
 }
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {

@@ -342,6 +342,26 @@ try {
   await p.locator("#library").getByText("Copy to account").first().click();
   await p.locator("#sync").getByText("Synced").waitFor();
   assert.equal(projects.size, 1);
+  const opened = p.waitForEvent("popup");
+  await p.evaluate(() => {
+    window.open("/#play", "_blank");
+  });
+  const tab = await opened;
+  tab.setDefaultTimeout(7500);
+  tab.on("pageerror", (e) => errors.push(e.message));
+  await tab.waitForLoadState();
+  await tab.locator("#sync").getByText("Synced").waitFor();
+  const [shared] = projects.values();
+  assert.equal(shared.version, 1);
+  await tab.click("#source .cm-content");
+  await tab.keyboard.press("Control+a");
+  await tab.keyboard.insertText('message LevelUp { text("shared edit") }');
+  await p.locator("#preview").getByText("shared edit").waitFor();
+  await p.locator("#sync").getByText("Synced").waitFor();
+  assert.equal(projects.get(shared.id).version, 2);
+  assert.equal(projects.size, 1);
+  await tab.close();
+  console.log("Two tabs share one project and one revision per edit OK");
   await ctx.setOffline(true);
   await p.click("#source .cm-content");
   await p.keyboard.press("Control+a");
@@ -360,7 +380,7 @@ try {
   assert.match(await dialog.innerText(), /Cloud copy/);
   const downloaded = p.waitForEvent("download");
   await dialog.getByText("Download JSON").first().click();
-  assert.match((await downloaded).suggestedFilename(), /local-v1/);
+  assert.match((await downloaded).suggestedFilename(), /local-v2/);
   await p.keyboard.press("Escape");
   assert.equal(projects.size, 1);
   await compare.click();
@@ -375,7 +395,7 @@ try {
   remote.mutation = "newer";
   await p.getByText("Use local").click();
   await dialog.getByText(/Versions changed/).waitFor();
-  assert.equal(remote.version, 3);
+  assert.equal(remote.version, 4);
   await p.getByText("Use local").click();
   await p.locator("#sync").getByText("Synced").waitFor();
   assert.equal(projects.size, 2);

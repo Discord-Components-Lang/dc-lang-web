@@ -6,6 +6,7 @@ import {
   make,
   changed,
   status,
+  progress,
   sync,
   recoveries,
   restore,
@@ -15,7 +16,13 @@ export function library(t, open, home, download) {
   const select = $("projects"),
     root = $("library");
   function title(p) {
-    return (p.owner ? "☁ " : "") + (p.document || p.conflict.document)?.name;
+    return (
+      (p.owner ? "☁ " : "") +
+      (p.document?.name ??
+        p.deletedName ??
+        p.conflict?.document?.name ??
+        p.id.slice(0, 8))
+    );
   }
   function button(parent, label, click) {
     const node = document.createElement("button");
@@ -25,7 +32,8 @@ export function library(t, open, home, download) {
     return node;
   }
   const dialog = $("comparison");
-  if (dialog && dialog.dataset.owner !== owner) dialog.close();
+  if (dialog && dialog.dataset.owner && dialog.dataset.owner !== owner)
+    dialog.close();
   const items = list();
   select.setAttribute("aria-label", t("Projects|Проекты"));
   select.replaceChildren(
@@ -37,6 +45,23 @@ export function library(t, open, home, download) {
     select.value ? open(items.find((p) => p.id === select.value)) : home();
   $("sync").hidden = !status;
   $("sync").textContent = t(status);
+  const detail = (p) => {
+    const operation = p.document
+      ? {
+          file: "File|Файл",
+          link: "Link|Связь",
+          layout: "Layout|Раскладка",
+          settings: "Preview|Превью",
+          rename: "Rename|Переименование",
+          restore: "Restore|Восстановление",
+        }[p.document.revisionInfo?.operation] || "Project|Проект"
+      : "Deletion|Удаление";
+    return [t(operation), "v" + p.version, t(progress(p))].join(" · ");
+  };
+  $("sync").title = items
+    .filter((p) => p.owner || p.conflict)
+    .map((p) => title(p) + " · " + detail(p))
+    .join("\n");
   $("sync").onclick = () => (items.some((p) => p.conflict) ? home() : sync());
   root.replaceChildren();
   const bar = document.createElement("div"),
@@ -48,8 +73,7 @@ export function library(t, open, home, download) {
     const name = prompt(t("Project name|Название проекта"))?.trim();
     if (name) {
       const p = make(name);
-      changed(p);
-      open(p);
+      if (changed(p)) open(p);
     }
   }).className = "newProject";
   for (const p of items) {
@@ -64,14 +88,14 @@ export function library(t, open, home, download) {
         (p.owner ? "Discord" : t("Local|Локально")) +
         " · " +
         Object.keys(p.document.files).length +
-        " .dc";
+        " .dc" +
+        (p.owner || p.conflict ? " · " + detail(p) : "");
       row.append(count);
       if (owner && !p.owner)
         button(row, "Copy to account|В аккаунт", () => {
           const copy = make(p.document.name);
           copy.document = structuredClone(p.document);
-          changed(copy);
-          open(copy);
+          if (changed(copy)) open(copy);
         });
       if (!p.conflict) {
         button(row, "Rename|Переименовать", () => {
@@ -92,8 +116,13 @@ export function library(t, open, home, download) {
             )
           )
             return;
+          const original = p.document;
+          p.deletedName = original.name;
           p.document = null;
-          changed(p);
+          if (!changed(p)) {
+            p.document = original;
+            return;
+          }
           if (current === p)
             open(
               list().find((x) => x.document) ||
@@ -104,8 +133,8 @@ export function library(t, open, home, download) {
         });
       }
     }
+    if (!p.document) row.append(title(p) + " · " + detail(p));
     if (p.conflict) {
-      if (!p.document) row.append(title(p) || p.id);
       button(
         row,
         "Conflict · compare versions|Конфликт · сравнить версии",

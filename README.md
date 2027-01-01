@@ -31,6 +31,8 @@ Press **Ctrl+Enter**. The preview shows **Hello, Ada!** Change `Ada` to your nam
 
 Guest projects stay in this browser. Download your files before clearing site data. To sync, sign in with Discord and copy the project to your account. Open the project space to connect buttons to messages and test transitions locally.
 
+Cloud edits wait for a 750 ms pause, with a four-second limit while typing. The project list shows the operation, base revision and sync state. Tabs in the same browser profile coordinate through Web Locks on HTTPS or localhost. If edits diverge, compare the versions before choosing one. If storage fills up, keep the tab open, download the file, free space and click the sync status to retry.
+
 Edit a .dc message or modal, set defaults in the declaration and copy or download .dc, .json or a .png preview. Switch between English and Russian in the header. The [guide](docs/guide.js) and [playground](playground/PLAN.md) run in one static page.
 
 ## Build locally

@@ -264,6 +264,7 @@ test("measure a burst of 36 link edits with the normal save timer", async () => 
       ms: Math.round(performance.now() - start),
     });
     assert.equal(p.version, 1);
+    assert.equal(calls, 1);
     assert.equal(sent, 1);
   } finally {
     localStorage.setItem = writes;
@@ -303,4 +304,195 @@ test("local deletion, lost response and retry never drop the last live snapshot"
     210,
   );
   store.account("", null);
+});
+
+test("one immutable packet per project, latest edit follows a lost reply across restart", async () => {
+  const calls = [];
+  let release, started;
+  const gate = new Promise((resolve) => (started = resolve));
+  const remote = new Map();
+  const rpc = async (_, [packet]) => {
+    calls.push(packet);
+    if ((remote.get(packet.id)?.version || 0) === packet.version)
+      remote.set(packet.id, { ...packet, version: packet.version + 1 });
+    if (calls.length === 1) {
+      started();
+      await new Promise((resolve) => (release = resolve));
+      throw Error("lost");
+    }
+    return [...remote.values()];
+  };
+  store.account("flight", rpc);
+  let p = store.make("original");
+  store.changed(p);
+  const inflight = store.sync();
+  await gate;
+  for (let i = 1; i <= 36; i++) {
+    p.document.name = "edit" + i;
+    store.changed(p, "rename");
+  }
+  await store.sync();
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].document.name, "original");
+  release();
+  await inflight;
+  store.account("", null);
+  store.account("flight", rpc);
+  p = store.list().find((x) => x.owner === "flight");
+  await store.sync();
+  assert.deepEqual(calls[1], calls[0]);
+  assert.equal(p.version, 1);
+  assert.equal(p.document.name, "edit36");
+  assert(!p.conflict && p.pending);
+  await store.sync();
+  assert.equal(calls[2].version, 1);
+  assert.notEqual(calls[2].mutation, calls[1].mutation);
+  assert.equal(remote.get(p.id).document.name, "edit36");
+  assert.equal(p.version, 2);
+  assert(!p.pending && !p.sent);
+  store.account("", null);
+});
+
+test("continuous input has a deadline; an invalid project cannot block a bulk edit", async () => {
+  const calls = [];
+  store.account("separate", async (_, changes) => {
+    calls.push(changes);
+    if (changes[0].document.name === "bad") throw Error("invalid");
+    return changes.map((c) => ({ ...c, version: 1 }));
+  });
+  const a = store.make("bad"),
+    b = store.make("bulk");
+  store.changed(a);
+  const now = Date.now;
+  try {
+    let time = now();
+    Date.now = () => time;
+    const start = time;
+    for (let i = 0; i < 8; i++) {
+      store.changed(a);
+      time += 500;
+    }
+    assert(a.due <= start + 4000);
+  } finally {
+    Date.now = now;
+  }
+  b.document = largeProject().full;
+  store.changed(b, "layout");
+  await store.sync();
+  assert.deepEqual(
+    calls.map((x) => x.length),
+    [1, 1],
+  );
+  assert.equal(b.version, 1);
+  assert(!b.pending && a.pending);
+  assert.match(store.progress(a), /retry/);
+  assert.equal(
+    calls.find(([x]) => x.id === b.id)[0].document.links.length,
+    210,
+  );
+  store.account("", null);
+});
+
+test("offline reload, stale tab and quota denial preserve both drafts", async () => {
+  const peer = await import("./playground/files.js?second");
+  const rpc = async () => {
+    throw Error("unexpected");
+  };
+  navigator.onLine = false;
+  store.account("tabs", rpc);
+  const p = store.make("initial");
+  store.changed(p);
+  peer.account("tabs", rpc);
+  const other = peer.list().find((x) => x.id === p.id);
+  p.document.name = "left";
+  store.changed(p);
+  other.document.name = "right";
+  peer.changed(other);
+  assert.equal(other.conflict.document.name, "left");
+  assert.equal(other.document.name, "right");
+  peer.account("", null);
+  store.account("", null);
+  store.account("tabs", rpc);
+  const reopened = store.list().find((x) => x.id === p.id);
+  assert(reopened.conflict.tab);
+  assert.equal(
+    await store.resolve(reopened, false, true, store.comparisonKey(reopened)),
+    "ok",
+  );
+  assert.equal(reopened.document.name, "left");
+  assert(store.list().some((x) => x.document?.name === "right (2)"));
+  const write = localStorage.setItem;
+  try {
+    localStorage.setItem = () => {
+      throw Error("quota");
+    };
+    reopened.document.name = "unsaved";
+    assert.equal(store.changed(reopened), false);
+    assert.match(store.status, /Storage/);
+    assert.equal(reopened.document.name, "unsaved");
+  } finally {
+    localStorage.setItem = write;
+    store.account("", null);
+    navigator.onLine = true;
+  }
+});
+
+test("two devices with separate offline stores converge through explicit comparison", async () => {
+  const laptop = await import("./playground/files.js?laptop");
+  const phone = await import("./playground/files.js?phone");
+  const original = globalThis.localStorage;
+  const device = () => ({
+    getItem: original.getItem,
+    setItem: original.setItem,
+    removeItem: original.removeItem,
+  });
+  const first = device(),
+    second = device();
+  let row;
+  const rpc = async (_, changes) => {
+    for (const c of changes)
+      if (c.version === (row?.version || 0))
+        row = { ...c, version: c.version + 1 };
+    return [structuredClone(row)];
+  };
+  try {
+    globalThis.localStorage = first;
+    laptop.account("pair", rpc);
+    const p = laptop.make("shared");
+    laptop.changed(p);
+    await laptop.sync();
+    globalThis.localStorage = second;
+    phone.account("pair", rpc);
+    await phone.sync();
+    const q = phone.list()[0];
+    navigator.onLine = false;
+    q.document.name = "mobile";
+    phone.changed(q, "rename");
+    phone.account("", null);
+    globalThis.localStorage = first;
+    navigator.onLine = true;
+    p.document.name = "desktop";
+    laptop.changed(p, "rename");
+    await laptop.sync();
+    globalThis.localStorage = second;
+    phone.account("pair", rpc);
+    await phone.sync();
+    const reopened = phone.list()[0];
+    assert.equal(reopened.conflict.document.name, "desktop");
+    assert.equal(reopened.document.name, "mobile");
+    assert.equal(
+      await phone.resolve(reopened, true, false, phone.comparisonKey(reopened)),
+      "ok",
+    );
+    assert.equal(phone.recoveries()[0].document.name, "desktop");
+    globalThis.localStorage = first;
+    await laptop.sync();
+    assert.equal(p.version, 3);
+    assert.equal(p.document.name, "mobile");
+  } finally {
+    laptop.account("", null);
+    phone.account("", null);
+    navigator.onLine = true;
+    globalThis.localStorage = original;
+  }
 });

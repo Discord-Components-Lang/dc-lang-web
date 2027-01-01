@@ -43,7 +43,10 @@ export function review(p, t, download) {
       value && Number.isFinite(new Date(value).valueOf())
         ? new Date(value).toLocaleString(t("en-GB|ru-RU"))
         : unknown;
-    const sides = [t("Local|Локальная"), t("Cloud|Облачная")];
+    const sides = [
+      t("Local|Локальная"),
+      t(row.tab ? "Other tab|Другая вкладка" : "Cloud|Облачная"),
+    ];
     add(dlg, "h2", t("Compare versions|Сравнение версий")).id =
       "comparison-title";
     const grid = add(dlg, "div");
@@ -85,7 +88,7 @@ export function review(p, t, download) {
       add(
         side,
         "small",
-        (i ? t("Server|Сервер") : t("Base|База")) +
+        (i ? t(row.tab ? "Tab|Вкладка" : "Server|Сервер") : t("Base|База")) +
           " v" +
           record.version +
           " · " +
@@ -100,7 +103,7 @@ export function review(p, t, download) {
           " · " +
           time(info?.editedAt ?? (!i ? p.editedAt : null)),
       );
-      if (i)
+      if (i && !row.tab)
         add(
           side,
           "small",
@@ -279,7 +282,11 @@ export function review(p, t, download) {
                 other.name)
           : "");
       apply.textContent = i
-        ? t("Use cloud|Выбрать облачную")
+        ? t(
+            row.tab
+              ? "Use other tab|Выбрать другую вкладку"
+              : "Use cloud|Выбрать облачную",
+          )
         : t("Use local|Выбрать локальную");
     }
     choice.onchange = check.onchange = describe;

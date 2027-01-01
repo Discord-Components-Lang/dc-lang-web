@@ -80,7 +80,7 @@ const openImport = setupImport(
     );
     let name = "Imported";
     for (let i = 2; names.has(name.toLowerCase()); i++) name = "Imported" + i;
-    saveFile(name, text, "Imported", true);
+    if (!saveFile(name, text, "Imported", true)) return false;
     load(name);
     mode(true);
     return true;
@@ -263,6 +263,9 @@ function home() {
   history.replaceState(null, "", location.pathname + location.search);
   locale();
 }
+function positionOf(p) {
+  return recall("position:" + p.owner + ":" + p.id) ?? p.document.current;
+}
 function switchTo(p, skip = false) {
   if (!skip) {
     save();
@@ -282,7 +285,7 @@ function switchTo(p, skip = false) {
   store.select(p);
   history.replaceState(null, "", location.pathname + location.search + "#play");
   locale();
-  const last = p.document.current;
+  const last = positionOf(p);
   if (files.has(last?.name)) load(last.name, last);
   else if (files.size) load(files.keys().next().value);
 }
@@ -298,6 +301,7 @@ function updateProjects(reload) {
           x.document &&
           x.id === recall(store.owner),
       );
+    if (reload === "login" && dirty && !p.owner) return updateProjects(false);
     if (reload === "login" && resume && !location.hash.startsWith("#docs"))
       return switchTo(resume, true);
     if (!p.document || (p.owner && p.owner !== store.owner)) {
@@ -307,7 +311,7 @@ function updateProjects(reload) {
           store.make(t("My project|Мой проект")),
         true,
       );
-    } else if (p.owner) switchTo(p, true);
+    } else if (active || p.owner) switchTo(p, true);
   }
   library(t, switchTo, home, download);
 }
@@ -398,10 +402,11 @@ function save() {
   const doc = store.current.document;
   if (!doc) return;
   const position = { name: active, ...source.position };
-  if (JSON.stringify(doc.current) !== JSON.stringify(position)) {
-    doc.current = position;
-    if (!dirty) store.changed();
-  }
+  if (JSON.stringify(positionOf(store.current)) !== JSON.stringify(position))
+    remember(
+      "position:" + store.current.owner + ":" + store.current.id,
+      position,
+    );
   if (!dirty) return;
   dirty = !saveFile(active, source.text, selected);
   if (dirty && $("save-error").hidden)
@@ -418,7 +423,7 @@ document.addEventListener("visibilitychange", () => {
 function load(name, position) {
   requestPersistence();
   save();
-  if (active === name) return;
+  if (dirty || active === name) return;
   active = name;
   component = null;
   const sample = samples.find((s) => s.name === name);
@@ -440,7 +445,7 @@ function load(name, position) {
   $("visual").scrollTop = 0;
   updateHistory();
   visual();
-  dirty = !position;
+  dirty = !draft;
   save();
   render();
 }
@@ -648,11 +653,7 @@ function display(r) {
   if (r.names) {
     $("target").replaceChildren(...r.names.map((n) => new Option(n)));
     $("target").value = r.name;
-    if (selected !== r.name) {
-      selected = r.name;
-      dirty = true;
-      save();
-    }
+    selected = r.name;
   } else
     $("target").replaceChildren(
       new Option(t("Discord preview|Превью Discord")),
@@ -702,7 +703,7 @@ function display(r) {
 store.init(t, samples, updateProjects);
 locale();
 if (recall("visual") === true) mode(true);
-const last = store.current.document.current;
+const last = positionOf(store.current);
 if (files.has(last?.name)) load(last.name, last);
 
 fetch("core.wasm")

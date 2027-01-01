@@ -1,3 +1,4 @@
+import { testAutosave } from "./autosave.test.js";
 import { testProjects } from "./projects.test.js";
 import { testModules } from "./modules.test.js";
 import { testImport } from "./import.test.js";
@@ -74,6 +75,7 @@ try {
   await testImport(browser, url);
   await testModules(browser, url);
   await testProjects(browser, url);
+  await testAutosave(browser);
   const context = await browser.newContext({
     locale: "en-US",
     permissions: ["clipboard-read", "clipboard-write"],
