@@ -127,4 +127,15 @@ import { BRAND, Player, Greeting } from "./shared.dc"
 message Main(player: Player) { text(BRAND) Greeting(player) }
 ```
 
-Use Ctrl+Space in the quoted path, import list or call. F12 opens the source declaration. Edit BRAND and check the Main preview. Only local const, struct and component declarations can be imported. Cycles and paths outside the project are rejected. Files persist in this browser. Download each source separately.
+Use Ctrl+Space in the quoted path, import list or call. F12 opens the source declaration. Edit BRAND and check the Main preview. Only local const, struct and component declarations can be imported. Cycles and paths outside the project are rejected. Files persist in this browser.
+
+## Project backups and graph exchange
+
+In **Projects**, choose **JSON** next to a project. Check sources and preview inputs for secrets before sharing. Exports exclude login credentials, ownership, the sync queue and cursor position.
+
+- **Download project** includes files, file IDs, preview settings, layout, canvas view and links. **Import project JSON** creates a fresh project ID in the current account or locally for guests. Older comparison snapshots containing a document also work. See the [v1 project schema](exchange/project.schema.json) and [example](exchange/project.example.json).
+- **Download graph** includes only the project name and links. Choose the graph file in the destination project's **JSON** dialog. References match by file ID and declaration, then by a unique path and declaration. Use the .dc extension in paths. When editing a target by hand, update the ID as well or use a fresh UUID to force path matching. See the [v1 graph schema](exchange/graph.schema.json) and [example](exchange/graph.example.json).
+
+Review the differences. Merge keeps existing transitions and skips identical ones. For a conflicting target, correct the file or choose Replace to replace the entire graph. Invalid links block the import. Undo remains available until you close the dialog or the project changes.
+
+Imports accept UTF-8 up to 16 MiB. The cloud limit is 4 MiB for the PostgreSQL jsonb::text document including whitespace and revision metadata. Download oversized projects and reduce their size to resume sync. If browser storage fills up, use **Unsaved · JSON** before closing the tab.

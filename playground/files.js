@@ -1,3 +1,4 @@
+import { jsonbBytes, limit, tooLarge } from "./size.js";
 const path = location.pathname.replace(/index\.html$/, "");
 const prefix = "dc-lang-web:v2:" + path + ":";
 const legacy = "dc-lang-web:v1:" + path + ":";
@@ -49,6 +50,8 @@ function decode(data) {
     const { id, version, mutation, document } = p;
     p.sent = { id, version, mutation, document: structuredClone(document) };
   }
+  // Older clients could queue a packet the SQL trigger cannot accept.
+  if (p.sent?.document && jsonbBytes(p.sent.document) > limit) delete p.sent;
   return p;
 }
 function persist(p, next = p) {
@@ -146,7 +149,7 @@ function state(s) {
   status = s;
   notify(false);
 }
-export function changed(p = current, operation = "project") {
+function mark(p, operation) {
   delete p.choice;
   p.editedAt = Date.now();
   p.mutation = uuid();
@@ -161,10 +164,52 @@ export function changed(p = current, operation = "project") {
     p.since ??= p.editedAt;
     p.due = Math.min(p.since + 4000, p.editedAt + 750);
   }
+}
+export function changed(p = current, operation = "project") {
+  mark(p, operation);
   const ok = write(p);
   if (ok && p.owner) schedule(p);
   updateStatus();
   return ok;
+}
+// Imports have a review step. Commit one complete record only if that
+// exact revision is still current, including after a cross-tab update.
+export async function commitImport(account, p, expected, document) {
+  const session = epoch;
+  const id = p?.id ?? uuid();
+  const nextKey = key({ id, owner: p?.owner ?? account });
+  return locked(nextKey, () => {
+    if (
+      session !== epoch ||
+      account !== owner ||
+      (p &&
+        (!list().includes(p) ||
+          p.conflict ||
+          writing.has(p) ||
+          failed.has(p) ||
+          p.mutation !== expected ||
+          localStorage.getItem(nextKey) !== seen.get(p)))
+    )
+      return "stale";
+    const next = p
+      ? { ...p, document }
+      : { id, owner: account, version: 0, document };
+    if (!document) next.deletedName = p.document.name;
+    mark(next, "restore");
+    const item = p ?? next;
+    try {
+      persist(item, next);
+    } catch {
+      return "storage";
+    }
+    if (p) replace(p, next);
+    else (account ? cloud : guest).push(item);
+    errors.delete(item);
+    schedule(item);
+    updateStatus();
+    notify(current === item && !document);
+    return item;
+  });
 }
 function observe(k) {
   for (const account of new Set(["", owner])) {
@@ -319,7 +364,18 @@ const waiting = "Waiting|Ожидание",
   offline = "Offline|Нет сети",
   conflict = "Conflict|Конфликт",
   retry = "Sync error · retry|Ошибка синхронизации · повторить";
+const sizes = new WeakMap();
+function oversized(p) {
+  if (!p.pending || !p.document) return false;
+  if (sizes.get(p)?.mutation !== p.mutation)
+    sizes.set(p, {
+      mutation: p.mutation,
+      over: jsonbBytes(p.document) > limit,
+    });
+  return sizes.get(p)?.over;
+}
 export function progress(p) {
+  if (oversized(p)) return tooLarge;
   if (failed.has(p)) return storageError;
   if (p.conflict) return conflict;
   if (!p.owner) return "";
@@ -333,6 +389,7 @@ function updateStatus() {
   const states = items.map(progress);
   state(
     [
+      tooLarge,
       storageError,
       conflict,
       offline,
@@ -386,6 +443,7 @@ function schedule(p, delay) {
   clearTimeout(timers.get(p));
   if (
     !cloud.includes(p) ||
+    (!p.sent && oversized(p)) ||
     !p.pending ||
     p.conflict ||
     !navigator.onLine ||
@@ -436,6 +494,7 @@ async function applyRow(row, session) {
 async function sendProject(p, force) {
   if (
     !cloud.includes(p) ||
+    (!p.sent && oversized(p)) ||
     active.has(p) ||
     !navigator.onLine ||
     p.conflict ||
@@ -462,6 +521,7 @@ async function sendProject(p, force) {
           (!force && p.due > Date.now())
         )
           return;
+        if (!p.sent && oversized(p)) return;
         if (!p.sent) {
           const { id, version, mutation, document } = JSON.parse(seen.get(p));
           const sent = {
@@ -506,7 +566,10 @@ export async function sync(force = true) {
   if (!owner || !navigator.onLine) return updateStatus();
   clearTimeout(timers.get(null));
   const queue = cloud.filter((p) => p.pending && !p.conflict && !failed.has(p));
-  if (queue.length) return Promise.all(queue.map((p) => sendProject(p, force)));
+  if (queue.length) {
+    updateStatus();
+    return Promise.all(queue.map((p) => sendProject(p, force)));
+  }
   return poll();
 }
 async function poll() {
@@ -598,6 +661,8 @@ export async function resolve(p, local, both, expected) {
     row &&
     comparisonKey(p) === expected;
   if (!valid()) return "stale";
+  if (local && !row.tab && p.document && jsonbBytes(p.document) > limit)
+    return "size";
   if (active.has(p) || (!row.tab && !navigator.onLine)) return "retry";
   active.add(p);
   return locked("rpc:" + key(p), async () => {

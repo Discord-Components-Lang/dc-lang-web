@@ -448,8 +448,27 @@ try {
     .getByText("Восстановить копию")
     .click();
   await p.locator("#sync").getByText("Сохранено").waitFor();
+  await p.getByText("Импорт проекта JSON", { exact: true }).press("Enter");
+  const exchange = p.locator("#exchange");
+  await exchange
+    .locator("input")
+    .setInputFiles("exchange/project.example.json");
+  await exchange.getByText("Создать копию").press("Enter");
+  await exchange.getByText("Отменить импорт").waitFor();
+  await p.locator("#sync").getByText("Сохранено").waitFor();
+  const imported = [...projects.values()].find(
+    (x) => x.document?.name === "Survey",
+  );
+  assert.equal(imported.document.links.length, 2);
+  assert.equal(imported.version, 1);
+  await exchange.getByText("Отменить импорт").press("Enter");
+  await exchange.getByText("Сохранено локально").waitFor();
+  await p.locator("#sync").getByText("Сохранено").waitFor();
+  assert.equal(projects.get(imported.id).document, null);
+  await p.keyboard.press("Escape");
+  console.log("Cloud copy and versioned undo OK");
   assert.equal(projects.get(version.id).document.links.length, 210);
-  assert([...projects.values()].some((x) => x.document.links.length === 86));
+  assert([...projects.values()].some((x) => x.document?.links.length === 86));
   await p.evaluate(
     () => (localStorage["dc-lang-web:preferences:/:ru"] = "false"),
   );

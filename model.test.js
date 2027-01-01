@@ -496,3 +496,108 @@ test("two devices with separate offline stores converge through explicit compari
     globalThis.localStorage = original;
   }
 });
+
+import { pack, unpack, planLinks } from "./playground/exchange.js";
+import { jsonbBytes, limit, tooLarge } from "./playground/size.js";
+import { readFileSync } from "node:fs";
+const english = (s) => s.split("|")[0];
+test("project and graph v1, legacy downloads and private fields", () => {
+  const example = (kind) =>
+    readFileSync("exchange/" + kind + ".example.json", "utf8");
+  const doc = unpack(example("project"), false, english);
+  const graph = unpack(example("graph"), true, english);
+  const id = Object.keys(doc.files)[0];
+  const p = {
+    id,
+    owner: "secret",
+    version: 42,
+    mutation: "secret",
+    document: { ...doc, revisionInfo: "secret", current: "secret" },
+  };
+  const json = JSON.stringify(pack(p));
+  assert(!json.includes("secret"));
+  assert.deepEqual(unpack(json, false, english), doc);
+  assert.deepEqual(unpack(JSON.stringify(pack(p, true)), true, english), graph);
+  delete p.owner;
+  assert.deepEqual(unpack(JSON.stringify(p), false, english), doc);
+  for (const extra of [
+    { version: 9 },
+    { owner: "secret" },
+    { files: [] },
+    { layout: { missing: {} } },
+    { links: [{}] },
+  ])
+    assert.throws(() =>
+      unpack(JSON.stringify({ ...JSON.parse(json), ...extra }), false, english),
+    );
+  const cards = ["Start", "Form"].map((name, i) => ({
+    name,
+    key: id + ":" + name,
+    file: doc.files[id],
+    kind: i ? "modal" : "message",
+  }));
+  const plan = (links, items = cards) =>
+    planLinks(doc, links, items, true, english);
+  graph.links[0].from.id = crypto.randomUUID();
+  assert.deepEqual(plan(graph.links).issues, []);
+  assert.equal(plan(graph.links).added.length, 0);
+  assert.match(
+    plan(graph.links, [...cards, cards[0]]).issues.join(),
+    /Ambiguous/,
+  );
+  assert.match(
+    plan([...graph.links, ...graph.links]).issues.join(),
+    /Duplicate/,
+  );
+  graph.links[0].to = graph.links[0].from;
+  assert.match(plan(graph.links).issues.join(), /Different target/);
+});
+test("jsonb UTF-8 limit, atomic import, stale undo and quota", async () => {
+  assert.equal(
+    jsonbBytes({ a: [1e-7, -1.23e21, "Я,:🦀"] }),
+    Buffer.byteLength('{"a": [0.0000001, -1230000000000000000000, "Я,:🦀"]}'),
+  );
+  const s = await import("./playground/files.js?exchange");
+  let writes = 0;
+  s.account("size", async (_, items) => {
+    writes += items.length;
+    return items.map((x) => ({ ...x, version: x.version + 1 }));
+  });
+  try {
+    const doc = largeProject().full;
+    const p = await s.commitImport("size", null, null, doc);
+    const f = Object.values(doc.files)[0],
+      old = p.mutation;
+    f.source += "a".repeat(limit - jsonbBytes(doc));
+    assert.equal(jsonbBytes(doc), limit);
+    f.source += "x";
+    s.changed(p, "restore");
+    assert.equal(jsonbBytes(doc), limit + 1);
+    assert(JSON.stringify(doc).length < limit);
+    await s.sync();
+    assert.equal(writes, 0);
+    assert.equal(s.progress(p), tooLarge);
+    assert.equal(s.status, tooLarge);
+    assert.equal(await s.commitImport("size", p, old, null), "stale");
+    f.source = f.source.slice(0, -1);
+    s.changed(p, "restore");
+    await s.sync();
+    assert.equal(writes, 1);
+    assert(!p.pending);
+    const previous = localStorage.setItem;
+    try {
+      localStorage.setItem = () => {
+        throw Error("quota");
+      };
+      assert.equal(
+        await s.commitImport("size", p, p.mutation, null),
+        "storage",
+      );
+      assert(p.document);
+    } finally {
+      localStorage.setItem = previous;
+    }
+  } finally {
+    s.account("", null);
+  }
+});

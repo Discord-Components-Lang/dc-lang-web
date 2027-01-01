@@ -1,0 +1,42 @@
+{
+  "format": "dc-project",
+  "version": 1,
+  "id": "00000000-0000-4000-8000-000000000001",
+  "name": "Survey",
+  "files": {
+    "00000000-0000-4000-8000-000000000001": {
+      "name": "Survey",
+      "source": "message Start { action_row { primary(\"Open\",\"open\") } }\nmodal Form(title=\"Survey\",custom_id=\"form\") { label(\"Name\") { short(\"name\") } }",
+      "target": "Start",
+      "time": 1
+    }
+  },
+  "settings": {
+    "00000000-0000-4000-8000-000000000001:Start": {
+      "input": "{}"
+    }
+  },
+  "layout": {
+    "00000000-0000-4000-8000-000000000001:Start": {
+      "x": 0,
+      "y": 0
+    },
+    "00000000-0000-4000-8000-000000000001:Form": {
+      "x": 550,
+      "y": 0
+    }
+  },
+  "links": [
+    {
+      "from": "00000000-0000-4000-8000-000000000001:Start",
+      "event": "click",
+      "button": "open",
+      "to": "00000000-0000-4000-8000-000000000001:Form"
+    },
+    {
+      "from": "00000000-0000-4000-8000-000000000001:Form",
+      "event": "submit",
+      "to": "00000000-0000-4000-8000-000000000001:Start"
+    }
+  ]
+}

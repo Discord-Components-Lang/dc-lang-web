@@ -1,3 +1,4 @@
+import { testExchange } from "./exchange.test.js";
 import { testAutosave } from "./autosave.test.js";
 import { testProjects } from "./projects.test.js";
 import { testModules } from "./modules.test.js";
@@ -75,6 +76,7 @@ try {
   await testImport(browser, url);
   await testModules(browser, url);
   await testProjects(browser, url);
+  await testExchange(browser, url);
   await testAutosave(browser);
   const context = await browser.newContext({
     locale: "en-US",
@@ -1229,6 +1231,14 @@ message Welcome {
   await blocked.waitForSelector("#save-error");
   assert(await blocked.evaluate(() => window.asked));
   await blocked.locator("#preview").getByText("Hello!").waitFor();
+  await blocked.click("#save-error");
+  const backup = blocked.waitForEvent("download");
+  await blocked.locator("#exchange").getByText("Скачать проект").click();
+  assert(
+    Object.values(
+      JSON.parse(readFileSync(await (await backup).path(), "utf8")).files,
+    ).some((f) => f.name === "Offline" && f.source.includes("Hello!")),
+  );
   await blocked.close();
   console.log("Storage denial and duplicate name OK");
   console.log("New file, search, autosave, reload and component selection OK");

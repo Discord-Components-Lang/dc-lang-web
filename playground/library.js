@@ -1,3 +1,4 @@
+import { transfer } from "./transfer";
 import { review } from "./conflict";
 import {
   list,
@@ -11,7 +12,7 @@ import {
   recoveries,
   restore,
 } from "./files";
-export function library(t, open, home, download) {
+export function library(t, open, home, download, sim) {
   const $ = (id) => document.getElementById(id);
   const select = $("projects"),
     root = $("library");
@@ -34,6 +35,8 @@ export function library(t, open, home, download) {
   const dialog = $("comparison");
   if (dialog && dialog.dataset.owner && dialog.dataset.owner !== owner)
     dialog.close();
+  const exchange = $("exchange");
+  if (exchange && exchange.dataset.owner !== owner) exchange.close();
   const items = list();
   select.setAttribute("aria-label", t("Projects|Проекты"));
   select.replaceChildren(
@@ -76,6 +79,9 @@ export function library(t, open, home, download) {
       if (changed(p)) open(p);
     }
   }).className = "newProject";
+  button(bar, "Import project JSON|Импорт проекта JSON", () =>
+    transfer(null, t, download, sim),
+  );
   for (const p of items) {
     const row = document.createElement("div");
     root.append(row);
@@ -91,6 +97,7 @@ export function library(t, open, home, download) {
         " .dc" +
         (p.owner || p.conflict ? " · " + detail(p) : "");
       row.append(count);
+      button(row, "JSON", () => transfer(p, t, download, sim));
       if (owner && !p.owner)
         button(row, "Copy to account|В аккаунт", () => {
           const copy = make(p.document.name);
@@ -106,7 +113,7 @@ export function library(t, open, home, download) {
           if (name) {
             p.document.name = name;
             changed(p, "rename");
-            library(t, open, home, download);
+            library(t, open, home, download, sim);
           }
         });
         button(row, "Delete|Удалить", () => {
@@ -129,7 +136,7 @@ export function library(t, open, home, download) {
                 make(t("My project|Мой проект")),
               true,
             );
-          else library(t, open, home, download);
+          else library(t, open, home, download, sim);
         });
       }
     }
@@ -170,7 +177,7 @@ export function library(t, open, home, download) {
       button(row, "Restore as copy|Восстановить копию", () => {
         if (!restore(entry))
           alert(t("Storage unavailable|Хранилище недоступно"));
-        else library(t, open, home, download);
+        else library(t, open, home, download, sim);
       });
       root.append(row);
     }

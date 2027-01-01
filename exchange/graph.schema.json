@@ -1,0 +1,125 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "format": {
+      "const": "dc-graph"
+    },
+    "version": {
+      "const": 1
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "links": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "from": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$"
+                  },
+                  "path": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "declaration": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z_][A-Za-z_0-9]*$"
+                  }
+                },
+                "required": ["id", "path", "declaration"],
+                "additionalProperties": false
+              },
+              "event": {
+                "const": "click"
+              },
+              "custom_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "to": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$"
+                  },
+                  "path": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "declaration": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z_][A-Za-z_0-9]*$"
+                  }
+                },
+                "required": ["id", "path", "declaration"],
+                "additionalProperties": false
+              }
+            },
+            "required": ["from", "event", "custom_id", "to"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "from": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$"
+                  },
+                  "path": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "declaration": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z_][A-Za-z_0-9]*$"
+                  }
+                },
+                "required": ["id", "path", "declaration"],
+                "additionalProperties": false
+              },
+              "event": {
+                "const": "submit"
+              },
+              "to": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$"
+                  },
+                  "path": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "declaration": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z_][A-Za-z_0-9]*$"
+                  }
+                },
+                "required": ["id", "path", "declaration"],
+                "additionalProperties": false
+              }
+            },
+            "required": ["from", "event", "to"],
+            "additionalProperties": false
+          }
+        ]
+      }
+    }
+  },
+  "required": ["format", "version", "name", "links"],
+  "additionalProperties": false
+}

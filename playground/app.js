@@ -1,3 +1,4 @@
+import { transfer } from "./transfer";
 import * as store from "./files";
 import { library } from "./library";
 import { space } from "./space";
@@ -313,7 +314,7 @@ function updateProjects(reload) {
       );
     } else if (active || p.owner) switchTo(p, true);
   }
-  library(t, switchTo, home, download);
+  library(t, switchTo, home, download, sim);
 }
 function locale() {
   updateProjects(false);
@@ -415,6 +416,10 @@ function save() {
     );
   $("save-error").hidden = !dirty;
 }
+$("save-error").onclick = () => {
+  save();
+  transfer(store.current, t, download, sim, true);
+};
 setInterval(save, 10000);
 window.addEventListener("pagehide", save);
 document.addEventListener("visibilitychange", () => {

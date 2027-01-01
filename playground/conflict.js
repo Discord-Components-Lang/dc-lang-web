@@ -1,3 +1,5 @@
+import { pack } from "./exchange";
+import { tooLarge } from "./size";
 import { compare, lines } from "./compare";
 import { comparisonKey, resolve } from "./files";
 
@@ -121,18 +123,7 @@ export function review(p, t, download) {
       downloadButton.onclick = () =>
         download(
           new Blob(
-            [
-              JSON.stringify(
-                {
-                  id: p.id,
-                  version: record.version,
-                  mutation: record.mutation,
-                  document: doc,
-                },
-                null,
-                2,
-              ),
-            ],
+            [JSON.stringify(doc ? pack({ id: p.id, document: doc }) : null)],
             { type: "application/json" },
           ),
           p.id +
@@ -322,11 +313,13 @@ export function review(p, t, download) {
           check.disabled =
             false;
         alert.textContent = t(
-          result === "storage"
-            ? "Storage unavailable. Download both snapshots.|Хранилище недоступно. Скачайте оба снимка."
-            : result === "peer"
-              ? "Another tab changed the project. Download both snapshots and reopen.|Проект изменён в другой вкладке. Скачайте оба снимка и откройте проект заново."
-              : "Unable to confirm the revision. Retry.|Не удалось подтвердить версию. Повторите попытку.",
+          result === "size"
+            ? tooLarge
+            : result === "storage"
+              ? "Storage unavailable. Download both snapshots.|Хранилище недоступно. Скачайте оба снимка."
+              : result === "peer"
+                ? "Another tab changed the project. Download both snapshots and reopen.|Проект изменён в другой вкладке. Скачайте оба снимка и откройте проект заново."
+                : "Unable to confirm the revision. Retry.|Не удалось подтвердить версию. Повторите попытку.",
         );
       }
     };

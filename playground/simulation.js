@@ -19,9 +19,10 @@ export function simulation({ ask, t, notice, navigate, refresh }) {
     const ranges = await ask(file.source, "ranges");
     return declarations(file, Array.isArray(ranges) ? ranges : []);
   }
-  async function draw(c) {
-    const settings = current.document.settings[c.key] || {};
+  async function draw(c, doc = current.document, sources) {
+    const settings = doc.settings[c.key] || {};
     const request = {
+      ...(sources ? { files: sources } : {}),
       name: c.name,
       input: settings.input,
       entry: c.file.name + ".dc",

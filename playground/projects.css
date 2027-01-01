@@ -293,3 +293,42 @@ body #home {
 #comparison footer button:first-of-type {
   margin-left: auto;
 }
+#exchange {
+  color: inherit;
+  background: var(--base);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  width: min(580px, 94vw);
+  padding: 20px;
+  overflow-wrap: anywhere;
+  max-height: 90dvh;
+}
+#exchange::backdrop {
+  background: #000a;
+}
+#exchange h2 {
+  margin: 0;
+  font-size: 20px;
+}
+#exchange label,
+#exchange input {
+  display: block;
+  margin: 14px 0;
+  max-width: 100%;
+}
+#exchange button,
+#exchange select {
+  background: var(--card);
+  color: inherit;
+  border: 1px solid var(--line);
+  padding: 9px;
+  border-radius: 8px;
+  margin: 3px;
+}
+#exchange pre,
+#exchange [role="status"] {
+  white-space: pre-wrap;
+  max-height: 32vh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}

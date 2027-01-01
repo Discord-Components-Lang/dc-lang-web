@@ -7,9 +7,9 @@ export async function testAutosave(browser) {
   const page = await browser.newPage();
   try {
     await page.route("https://autosave.invalid/**", (route) =>
-      route.request().url().endsWith("/files.js")
+      /\/(files|size)\.js$/.test(route.request().url())
         ? route.fulfill({
-            path: "playground/files.js",
+            path: "playground" + new URL(route.request().url()).pathname,
             contentType: "text/javascript",
           })
         : route.fulfill({ contentType: "text/html", body: "<!doctype html>" }),
