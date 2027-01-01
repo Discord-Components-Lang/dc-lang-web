@@ -27,6 +27,7 @@ for (const [path, file] of Object.entries({
   "playground/bot.svg": "bot.svg",
   "node_modules/@supabase/supabase-js/LICENSE": "supabase-LICENSE.txt",
   "node_modules/highlight.js/LICENSE": "highlight-LICENSE.txt",
+  "node_modules/diff/LICENSE": "diff-LICENSE.txt",
   "node_modules/html-to-image/LICENSE": "html-to-image-LICENSE.txt",
   "node_modules/@fontsource/jetbrains-mono/LICENSE": "Mono-LICENSE.txt",
   "node_modules/@fontsource-variable/inter/LICENSE": "Inter-LICENSE.txt",
