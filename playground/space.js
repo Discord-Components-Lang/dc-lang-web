@@ -68,7 +68,7 @@ export function space(host, sim, t, open, catalog) {
         (e) => !matches(e, start) && !matches(e, next),
       );
       doc.links.push({ ...next, to: start.to });
-      changed();
+      changed(undefined, "link");
       begin();
     };
     const link = button("Connect|Связать", () => {
@@ -88,7 +88,7 @@ export function space(host, sim, t, open, catalog) {
     const remove = button("Unlink|Удалить связь", () => {
       if (start) {
         doc.links = doc.links.filter((e) => !matches(e, start));
-        changed();
+        changed(undefined, "link");
         begin();
       }
     });
@@ -154,7 +154,7 @@ export function space(host, sim, t, open, catalog) {
       if (!start || !valid(c)) return;
       doc.links = doc.links.filter((e) => !matches(e, start));
       doc.links.push({ ...start, to: c.key });
-      changed();
+      changed(undefined, "link");
       begin();
     }
     function lines() {
@@ -204,7 +204,7 @@ export function space(host, sim, t, open, catalog) {
       v.y = y - ((y - v.y) * z) / v.z;
       v.z = z;
       paint();
-      changed();
+      changed(undefined, "layout");
     }
     function fit() {
       if (!cards.size) return;
@@ -221,7 +221,7 @@ export function space(host, sim, t, open, catalog) {
       v.x = 20 - left * v.z;
       v.y = 20 - top * v.z;
       paint();
-      changed();
+      changed(undefined, "layout");
     }
     focus = (key) => {
       const c = cards.get(key);
@@ -230,7 +230,7 @@ export function space(host, sim, t, open, catalog) {
       v.x = viewport.clientWidth / 2 - (c.pos.x + 250) * v.z;
       v.y = 32 - c.pos.y * v.z;
       paint();
-      changed();
+      changed(undefined, "layout");
       c.title.focus({ preventScroll: true });
     };
     viewport.onwheel = (e) => {
@@ -263,7 +263,7 @@ export function space(host, sim, t, open, catalog) {
       p.y += (e.key === "ArrowDown") * 30 - (e.key === "ArrowUp") * 30;
       for (const c of cards.values()) place(c);
       paint();
-      changed();
+      changed(undefined, "layout");
     };
     function track(e, c, event) {
       if (e.button) return;
@@ -304,7 +304,7 @@ export function space(host, sim, t, open, catalog) {
           connect(cards.get(target.dataset.key));
         point = null;
         lines();
-      } else changed();
+      } else changed(undefined, "layout");
       drag = null;
     };
     function place(c) {
@@ -461,7 +461,7 @@ export function space(host, sim, t, open, catalog) {
         context.onchange = () => {
           (doc.settings[c.key] ??= {}).context =
             context.value === "auto" ? undefined : context.value;
-          changed();
+          changed(undefined, "settings");
           show();
         };
       }
@@ -499,7 +499,7 @@ export function space(host, sim, t, open, catalog) {
         "p",
         t("Create a file in Editor|Создайте файл в редакторе"),
       );
-    if (modified) changed();
+    if (modified) changed(undefined, "layout");
     paint();
     begin();
   }

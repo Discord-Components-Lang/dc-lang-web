@@ -50,7 +50,7 @@ export function simulation({ ask, t, notice, navigate, refresh }) {
     );
     if (input === null) return;
     settings.input = input.trim() || undefined;
-    changed();
+    changed(undefined, "settings");
     refresh();
   }
   function run(event) {

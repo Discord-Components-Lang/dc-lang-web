@@ -1,3 +1,4 @@
+import { review } from "./conflict";
 import {
   list,
   current,
@@ -6,9 +7,10 @@ import {
   changed,
   status,
   sync,
-  resolve,
+  recoveries,
+  restore,
 } from "./files";
-export function library(t, open, home) {
+export function library(t, open, home, download) {
   const $ = (id) => document.getElementById(id);
   const select = $("projects"),
     root = $("library");
@@ -22,6 +24,8 @@ export function library(t, open, home) {
     parent.append(node);
     return node;
   }
+  const dialog = $("comparison");
+  if (dialog && dialog.dataset.owner !== owner) dialog.close();
   const items = list();
   select.setAttribute("aria-label", t("Projects|Проекты"));
   select.replaceChildren(
@@ -69,36 +73,77 @@ export function library(t, open, home) {
           changed(copy);
           open(copy);
         });
-      button(row, "Rename|Переименовать", () => {
-        const name = prompt(
-          t("Project name|Название проекта"),
-          p.document.name,
-        )?.trim();
-        if (name) {
-          p.document.name = name;
+      if (!p.conflict) {
+        button(row, "Rename|Переименовать", () => {
+          const name = prompt(
+            t("Project name|Название проекта"),
+            p.document.name,
+          )?.trim();
+          if (name) {
+            p.document.name = name;
+            changed(p, "rename");
+            library(t, open, home, download);
+          }
+        });
+        button(row, "Delete|Удалить", () => {
+          if (
+            !confirm(
+              t("Delete project?|Удалить проект?") + " " + p.document.name,
+            )
+          )
+            return;
+          p.document = null;
           changed(p);
-          library(t, open, home);
-        }
-      });
-      button(row, "Delete|Удалить", () => {
-        if (
-          !confirm(t("Delete project?|Удалить проект?") + " " + p.document.name)
-        )
-          return;
-        p.document = null;
-        changed(p);
-        if (current === p)
-          open(
-            list().find((x) => x.document) || make(t("My project|Мой проект")),
-            true,
-          );
-        else library(t, open, home);
-      });
+          if (current === p)
+            open(
+              list().find((x) => x.document) ||
+                make(t("My project|Мой проект")),
+              true,
+            );
+          else library(t, open, home, download);
+        });
+      }
     }
     if (p.conflict) {
-      row.append(t("Conflict · keep both|Конфликт · сохранить обе версии"));
-      button(row, "Use local|Выбрать локальную", () => resolve(p, true));
-      button(row, "Use cloud|Выбрать облачную", () => resolve(p, false));
+      if (!p.document) row.append(title(p) || p.id);
+      button(
+        row,
+        "Conflict · compare versions|Конфликт · сравнить версии",
+        () => review(p, t, download),
+      ).className = "compare";
+    }
+  }
+  const backups = recoveries();
+  if (backups.length) addRecovery();
+  function addRecovery() {
+    const heading = document.createElement("h2");
+    heading.textContent = t("Local recovery|Локальное восстановление");
+    root.append(heading);
+    for (const entry of backups) {
+      const row = document.createElement("div");
+      row.append(
+        entry.document.name +
+          " · " +
+          Object.keys(entry.document.files).length +
+          " .dc · " +
+          t("Links|Связи") +
+          " " +
+          entry.document.links.length +
+          " · " +
+          (entry.side === "cloud"
+            ? t("Cloud|Облачная")
+            : t("Local|Локальная")) +
+          " v" +
+          entry.version +
+          " · " +
+          entry.id.split(":").at(-1).slice(0, 8),
+      );
+      button(row, "Restore as copy|Восстановить копию", () => {
+        if (!restore(entry))
+          alert(t("Storage unavailable|Хранилище недоступно"));
+        else library(t, open, home, download);
+      });
+      root.append(row);
     }
   }
 }

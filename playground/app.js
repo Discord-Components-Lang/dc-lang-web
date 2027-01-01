@@ -309,7 +309,7 @@ function updateProjects(reload) {
       );
     } else if (p.owner) switchTo(p, true);
   }
-  library(t, switchTo, home);
+  library(t, switchTo, home, download);
 }
 function locale() {
   updateProjects(false);

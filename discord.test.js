@@ -1,3 +1,4 @@
+import { largeProject } from "./project-fixture.js";
 import { chromium } from "playwright";
 import { strict as assert } from "node:assert";
 
@@ -353,6 +354,28 @@ try {
   await ctx.setOffline(false);
   await p.locator("#sync").getByText("Conflict").waitFor();
   await p.click("#sync");
+  const compare = p.locator("#library .compare");
+  await compare.click();
+  const dialog = p.locator("#comparison");
+  assert.match(await dialog.innerText(), /Cloud copy/);
+  const downloaded = p.waitForEvent("download");
+  await dialog.getByText("Download JSON").first().click();
+  assert.match((await downloaded).suggestedFilename(), /local-v1/);
+  await p.keyboard.press("Escape");
+  assert.equal(projects.size, 1);
+  await compare.click();
+  await dialog.locator(".differences summary").first().click();
+  await dialog.locator("details details summary").first().click();
+  await dialog
+    .locator("pre")
+    .getByText(/offline copy/)
+    .first()
+    .waitFor();
+  remote.version++;
+  remote.mutation = "newer";
+  await p.getByText("Use local").click();
+  await dialog.getByText(/Versions changed/).waitFor();
+  assert.equal(remote.version, 3);
   await p.getByText("Use local").click();
   await p.locator("#sync").getByText("Synced").waitFor();
   assert.equal(projects.size, 2);
@@ -361,6 +384,57 @@ try {
   console.log(
     "Account copy, offline edit, cloud conflict, retry and reload OK",
   );
+  const { full, small } = largeProject();
+  const version = {
+    id: crypto.randomUUID(),
+    version: 2,
+    mutation: crypto.randomUUID(),
+    document: full,
+    accepted_at: "2027-01-01T10:00:00Z",
+  };
+  projects.set(version.id, version);
+  await p.click("#theme");
+  await p.getByRole("menuitemradio", { name: "Light", exact: true }).click();
+  await p.evaluate(
+    ({ version, small }) => {
+      localStorage["dc-lang-web:preferences:/:ru"] = "true";
+      localStorage["dc-lang-web:v2:/:test:" + version.id] = JSON.stringify({
+        id: version.id,
+        owner: "test",
+        version: 1,
+        mutation: crypto.randomUUID(),
+        document: small,
+        pending: true,
+        conflict: version,
+      });
+    },
+    { version, small },
+  );
+  await p.setViewportSize({ width: 375, height: 720 });
+  await p.reload({ waitUntil: "networkidle" });
+  await p.click("#brand");
+  await compare.press("Enter");
+  await dialog.getByText("Сравнение версий").waitFor();
+  assert.match(await dialog.innerText(), /Файлы \+89 · Связи \+124/);
+  assert(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth));
+  await dialog.locator("select").selectOption("1");
+  await dialog.locator("input").uncheck();
+  await dialog.getByText("Выбрать облачную").click();
+  await dialog.waitFor({ state: "detached" });
+  await p.click("#brand");
+  await p
+    .locator("#library > div")
+    .filter({ hasText: "44 .dc" })
+    .getByText("Восстановить копию")
+    .click();
+  await p.locator("#sync").getByText("Сохранено").waitFor();
+  assert.equal(projects.get(version.id).document.links.length, 210);
+  assert([...projects.values()].some((x) => x.document.links.length === 86));
+  await p.evaluate(
+    () => (localStorage["dc-lang-web:preferences:/:ru"] = "false"),
+  );
+  await p.setViewportSize({ width: 1280, height: 800 });
+  await p.reload({ waitUntil: "networkidle" });
   await p.click(".account-trigger");
   await p.getByText("Sign out", { exact: true }).click();
   await p.getByText("Sign in to send").waitFor();

@@ -58,9 +58,16 @@ function state(s) {
   status = s;
   notify(false);
 }
-export function changed(p = current) {
+export function changed(p = current, operation = "project") {
+  p.editedAt = Date.now();
   if (p.owner) {
     p.mutation = uuid();
+    if (p.document)
+      p.document.revisionInfo = {
+        editedAt: p.editedAt,
+        operation,
+        mutation: p.mutation,
+      };
     p.pending = true;
     if (!cloud.some((r) => r.conflict))
       state(navigator.onLine ? "Saving…|Сохранение…" : "Offline|Нет сети");
@@ -149,7 +156,7 @@ export function saveFile(
   const f = { name, source, target: target ?? "", imported, time: Date.now() };
   files.set(name, { ...f, id });
   current.document.files[id] = f;
-  return changed();
+  return changed(current, "file");
 }
 export function account(id, send) {
   if (id === owner) return;
@@ -168,7 +175,8 @@ function schedule() {
   timer = setTimeout(sync, 750);
 }
 export function merge(p, row, sent) {
-  if (row.version <= p.version) return false;
+  if (row.version <= p.version || row.version <= p.conflict?.version)
+    return false;
   if (
     p.pending &&
     row.mutation !== p.mutation &&
@@ -178,6 +186,8 @@ export function merge(p, row, sent) {
     return false;
   }
   p.version = row.version;
+  p.accepted_at = row.accepted_at;
+  if (!p.pending) p.mutation = row.mutation;
   if (p.pending) {
     if (row.mutation === p.mutation) p.pending = false;
     return false;
@@ -185,24 +195,132 @@ export function merge(p, row, sent) {
   p.document = row.document;
   return true;
 }
-export function resolve(p, local) {
-  const row = p.conflict;
-  const other = local ? row.document : p.document;
-  if (other) {
-    const copy = make(other.name);
-    copy.document = structuredClone(other);
-    copy.document.name += " (2)";
-    if (!changed(copy)) return;
+// Recovery records are local to the signed-in account and never enter sync.
+const recoveryPrefix = () => prefix + "recovery:" + owner + ":";
+export function recoveries() {
+  const result = [];
+  if (owner)
+    try {
+      for (const k of Object.keys(localStorage)) {
+        if (!k.startsWith(recoveryPrefix())) continue;
+        const item = JSON.parse(localStorage.getItem(k));
+        if (item?.owner === owner && item.document) result.push(item);
+      }
+    } catch {}
+  return result;
+}
+export function restore(item) {
+  if (!owner || item.owner !== owner) return false;
+  const copy = make(item.document.name);
+  copy.document = structuredClone(item.document);
+  copy.document.name += " (2)";
+  if (!changed(copy, "restore")) {
+    cloud.splice(cloud.indexOf(copy), 1);
+    return false;
   }
-  p.version = row.version;
-  delete p.conflict;
-  if (local) changed(p);
-  else {
-    p.document = row.document;
-    p.pending = false;
-    write(p);
+  try {
+    localStorage.removeItem(recoveryPrefix() + item.id);
+  } catch {}
+  notify(false);
+  return true;
+}
+export function comparisonKey(p) {
+  return JSON.stringify([
+    p.mutation,
+    p.version,
+    p.conflict?.mutation,
+    p.conflict?.version,
+  ]);
+}
+export async function resolve(p, local, both, expected) {
+  const session = epoch,
+    row = p.conflict;
+  const valid = () =>
+    session === epoch &&
+    cloud.includes(p) &&
+    row &&
+    comparisonKey(p) === expected;
+  if (!valid()) return "stale";
+  if (busy || !navigator.onLine) return "retry";
+  busy = true;
+  try {
+    // Persist the exact pair before attempting a conditional server write.
+    const unchanged = () => localStorage.getItem(key(p)) === seen.get(p);
+    if (!unchanged()) return "peer";
+    if (!write(p)) return "storage";
+    const other = local ? row.document : p.document;
+    let backup;
+    if (other) {
+      backup = {
+        owner,
+        id: p.id + ":" + (local ? row.mutation : p.mutation),
+        version: local ? row.version : p.version,
+        side: local ? "cloud" : "local",
+        document: other,
+      };
+      const data = JSON.stringify(backup),
+        k = recoveryPrefix() + backup.id;
+      localStorage.setItem(k, data);
+      if (localStorage.getItem(k) !== data) return "storage";
+    }
+    const mutation = uuid();
+    const changes = local
+      ? [
+          {
+            id: p.id,
+            version: row.version,
+            mutation,
+            document: structuredClone(p.document),
+          },
+        ]
+      : [];
+    if (local && changes[0].document?.revisionInfo)
+      changes[0].document.revisionInfo.mutation = mutation;
+    let rows;
+    try {
+      rows = await rpc(owner, changes);
+    } catch {
+      return "retry";
+    }
+    if (!valid()) return "stale";
+    if (!unchanged()) return "peer";
+    const latest = rows.find((r) => r.id === p.id);
+    if (!latest) return "retry";
+    if (
+      local
+        ? latest.mutation !== mutation || latest.version !== row.version + 1
+        : latest.version !== row.version || latest.mutation !== row.mutation
+    ) {
+      if (latest.version > row.version) {
+        p.conflict = latest;
+        if (!write(p)) return "storage";
+      }
+      return "stale";
+    }
+    // Keep the conflict intact until both requested local records are durable.
+    if (both && backup && !restore(backup)) return "storage";
+    const next = { owner, ...latest, pending: false };
+    const json = JSON.stringify(next);
+    localStorage.setItem(key(p), json);
+    if (localStorage.getItem(key(p)) !== json) return "peer";
+    delete p.conflict;
+    delete p.editedAt;
+    Object.assign(p, next);
+    seen.set(p, json);
+    if (!cloud.some((x) => x.conflict))
+      status = cloud.some((x) => x.pending)
+        ? "Saving…|Сохранение…"
+        : "Synced|Сохранено";
+    notify(current === p);
+    return "ok";
+  } catch {
+    return "storage";
+  } finally {
+    if (session === epoch) {
+      busy = false;
+      if (cloud.some((x) => x.pending && !x.conflict)) schedule();
+    }
   }
-  notify(true);
 }
 async function sync() {
   if (!owner || busy) return;
@@ -228,7 +346,8 @@ async function sync() {
         p = { owner, ...row };
         cloud.push(p);
       } else {
-        if (row.version <= p.version) continue;
+        if (row.version <= p.version || row.version <= p.conflict?.version)
+          continue;
         if (
           merge(
             p,
