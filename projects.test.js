@@ -75,6 +75,10 @@ export async function testProjects(browser, url) {
     }
     const baseline = await exports();
     const original = (await snapshots())[0].files;
+    // Storage key order is unspecified once the second project is created.
+    const originalId = Object.keys(original)[0];
+    const localProject = async () =>
+      (await snapshots()).find((doc) => Object.hasOwn(doc.files, originalId));
     await p.click("#board");
     await button("Connect").click();
     await tile("A").waitFor();
@@ -97,13 +101,13 @@ export async function testProjects(browser, url) {
     await drag("A", "go", "C");
     await tile("A").locator("[data-action=go]").press("Enter");
     await button("Unlink").click();
-    assert.equal((await snapshots())[0].links.length, 0);
+    assert.equal((await localProject()).links.length, 0);
     await drag("A", "go", "C");
     await drag("A", "same", "B");
     await drag("C", "open", "D");
     await drag("D", null, "A");
-    assert.equal((await snapshots())[0].links.length, 4);
-    const links = (await snapshots())[0].links;
+    assert.equal((await localProject()).links.length, 4);
+    const links = (await localProject()).links;
     const label = (name) => tile(name).locator("button > strong");
     assert.equal(await label("A").textContent(), "A");
     assert.equal(await label("B").textContent(), "Here");
@@ -113,8 +117,8 @@ export async function testProjects(browser, url) {
       .getByRole("button", { name: "Edit card title" })
       .press("Enter");
     assert.equal(await label("A").textContent(), "Start here");
-    assert.deepEqual((await snapshots())[0].links, links);
-    assert.deepEqual((await snapshots())[0].files, original);
+    assert.deepEqual((await localProject()).links, links);
+    assert.deepEqual((await localProject()).files, original);
     await p.click("#play");
     assert.deepEqual(await exports(), baseline);
     await p.click("#board");
@@ -165,17 +169,17 @@ export async function testProjects(browser, url) {
     );
     assert.equal(await tile("A").getAttribute("data-discord-theme"), "light");
     await tile("A").locator(".handle").press("ArrowRight");
-    const layout = (await snapshots())[0].layout;
+    const layout = (await localProject()).layout;
     await p.reload({ waitUntil: "networkidle" });
     await tile("A").locator("[data-action=go]").waitFor();
-    assert.deepEqual((await snapshots())[0].layout, layout);
+    assert.deepEqual((await localProject()).layout, layout);
     assert.equal(await label("A").textContent(), "Start here");
     p.once("dialog", (d) => d.accept(""));
     await tile("A")
       .getByRole("button", { name: "Edit card title" })
       .press("Enter");
     assert.equal(await label("A").textContent(), "A");
-    assert.deepEqual((await snapshots())[0].links, links);
+    assert.deepEqual((await localProject()).links, links);
     await p.click("#play");
     await p.selectOption("#projects", { label: "Other" });
     await p.click("#source .cm-content");
