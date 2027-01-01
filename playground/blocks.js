@@ -177,10 +177,13 @@ export function setArgument(source, tokens, node, key, value) {
   }
   if (field) {
     const { last } = field;
-    if (last.value === value) return;
-    const next = { from: last.from, to: last.from + value.length, value };
-    splice(last.from, last.to, value, [next]);
-    if (field.first === last) field.first = next;
+    // A list or call can span many tokens. Replace the entire value without
+    // touching whitespace around the equals sign or the next argument.
+    const start = field.eq ? tokens[tokens.indexOf(field.eq) + 1] : field.first;
+    if (source.slice(start.from, last.to) === value) return;
+    const next = { from: start.from, to: start.from + value.length, value };
+    splice(start.from, last.to, value, [next]);
+    if (!field.eq) field.first = next;
     field.last = next;
     return;
   }

@@ -348,8 +348,10 @@ modal Palette(title="Palette", custom_id="palette") {
   await p.click("#design");
   const swatches = visual.locator('input[type="color"]');
   await swatches.first().waitFor();
+  for (const kind of ["color_picker", "short"])
+    await visual.locator(`[data-kind="${kind}"] .block-options-toggle`).click();
   assert.deepEqual(await swatches.evaluateAll(nodes => nodes.map(n => n.value)), Array(4).fill("#0000ab"));
-  assert.equal(await visual.locator('input[type="number"]').inputValue(), "171");
+  assert.equal(await visual.getByLabel("Max. length").inputValue(), "171");
   for (const field of await visual.locator(".block-color input[type=text]").all()) {
     await field.fill("#FF1001");
     await field.blur();
@@ -361,6 +363,48 @@ modal Palette(title="Palette", custom_id="palette") {
     .replace("#0000ab", "#FF1001")
     .replace("rgb(0, 0, 171)", "rgb(255, 16, 1)")
     .replace("default=171", "default=16715777"));
+  const form = `modal Application(title="Application", custom_id="apply") {
+    label("Team") { short("team") }
+    label("Rooms") { channel_select("rooms", channel_types=[TEXT, VOICE]) }
+    label("Attachments") { file_upload("files") }
+    label("Skills") { role_select("skills") }
+    label("Accent") { color_picker("accent") }
+}`;
+  await edit("source", form);
+  await check("Application");
+  await p.click("#design");
+  const more = visual.locator(".block-options-toggle");
+  await more.first().waitFor();
+  assert.equal(await more.count(), 5);
+  assert.equal(await visual.locator(".block-options").count(), 0);
+  for (const button of await more.all()) await button.click();
+  const panel = (k) => visual.locator(`[data-kind="${k}"] > .block-options`);
+  await panel("short").getByLabel("Placeholder").fill("Your team");
+  await panel("short").getByLabel("Description").fill("Public");
+  await panel("short").getByLabel("Max. length").fill("45");
+  await panel("channel_select").locator('[title="VOICE"]').click();
+  await panel("file_upload").locator('[title="IMAGE"]').click();
+  await panel("file_upload").getByLabel("Required").uncheck();
+  const roleId = panel("role_select").getByPlaceholder("Discord ID");
+  await roleId.fill("123");
+  await roleId.press("Enter");
+  await panel("color_picker").getByText("Add color").click();
+  await panel("color_picker").getByLabel("HEX").fill("#010203");
+  await p.getByText("No issues", { exact: true }).waitFor();
+  await p.click("#code");
+  const formCode = (await download("dc", "LevelUp")).toString();
+  for (const part of [
+    'label("Team", description="Public")', 'placeholder="Your team"', "max_length=45",
+    "channel_types=[TEXT]", "file_types=[IMAGE]", "required=false",
+    'const DEFAULTS_1: List<Role> = ["123"]', "default_values=DEFAULTS_1",
+    'default=hex("#010203")',
+  ]) assert(formCode.includes(part), formCode);
+  await p.click("#design");
+  await more.nth(3).click();
+  await panel("role_select").getByLabel("Remove 123").click();
+  await p.click("#code");
+  assert(!(await download("dc", "LevelUp")).toString().includes("DEFAULTS_1"));
+  console.log("Inline optional fields and typed defaults OK");
   const reusable = `component Hello(who: String) { text("Hi $who") }
 component Pair(xs: List<String>, show=true) {
     if show { for person in xs { Hello(who=person) } }

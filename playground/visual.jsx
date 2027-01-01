@@ -1,5 +1,6 @@
 import * as React from "react";
 import { EmojiPicker, EmojiIcon } from "./emoji";
+import { optionFields } from "./options";
 import { Parameters } from "./parameters.jsx";
 import { createRoot } from "react-dom/client";
 import {
@@ -149,6 +150,12 @@ function colorLiteral(node, spec, tokens) {
   const parts = tokens.slice(start, tokens.indexOf(last) + 1);
   const raw = parts.map((token) => token.value).join("");
   const hex = /^hex\("(#[\da-fA-F]{6})"\)$/.exec(raw);
+  if (hex && parts.length === 1) {
+    return {
+      value: hex[1].toUpperCase(),
+      changes: (next) => [[last, 'hex("' + next + '")']],
+    };
+  }
   if (hex && parts.length === 4) {
     return {
       value: hex[1].toUpperCase(),
@@ -443,6 +450,7 @@ function Builder({
     if (select) target?.select?.();
     (target || row).scrollIntoView({ block: "nearest" });
   }, [focus, select]);
+  const [expanded, expand] = React.useState(new Set());
   const drag = React.useRef(null);
   const [picker, setPicker] = React.useState(null);
   const [marker, setMarker] = React.useState(null);
@@ -509,7 +517,77 @@ function Builder({
   function controls(node) {
     const { name, fields, context } = node;
     const available = components[context]?.fields || [];
-    const hidden = new Set();
+    function color(arg, change) {
+      if (!arg)
+        return (
+          <button
+            className="add-color"
+            onClick={() => change('hex("#5865F2")')}
+          >
+            <Icon paths={Plus} />
+            {t("Add color|Добавить цвет")}
+          </button>
+        );
+      const literal = colorLiteral(node, arg, tokens);
+      if (!literal) return;
+      return (
+        <div className="optional-color">
+          <ColorField
+            value={literal.value}
+            t={t}
+            commit={(next) => {
+              editLiterals(literal.changes(next));
+              redraw();
+            }}
+          />
+          <button
+            aria-label={t("Remove color|Убрать цвет")}
+            onClick={() => change(null)}
+          >
+            <Icon paths={Trash2} />
+          </button>
+        </div>
+      );
+    }
+    const options = optionFields({
+      node,
+      source,
+      tokens,
+      t,
+      labels,
+      valueOf,
+      set,
+      field,
+      redraw,
+      color,
+    });
+    const hidden = new Set(options.keys());
+    // A modal label and its sole input share one settings panel.
+    if (
+      name === "label" &&
+      node.children?.length === 1 &&
+      !node.children[0].logic &&
+      node.children[0].context !== "unknown"
+    ) {
+      options.delete("description");
+    } else if (
+      node.parent?.name === "label" &&
+      node.parent.children.length === 1
+    ) {
+      const parentOptions = optionFields({
+        node: node.parent,
+        source,
+        tokens,
+        t,
+        labels,
+        valueOf,
+        set,
+        field,
+        redraw,
+        color,
+      });
+      options.set("description", parentOptions.get("description"));
+    }
     function literal(key) {
       const arg = fields.find((f) => f.key === key);
       if (!arg) return "";
@@ -551,6 +629,7 @@ function Builder({
         literal("emoji") ? optional : undefined,
       );
     const description =
+      !hidden.has("description") &&
       available.includes("description") &&
       optionalText(
         "description",
@@ -635,6 +714,16 @@ function Builder({
           key,
           !checked === initial && (!arg || arg.eq) ? null : String(!checked),
         );
+      if (options.size && name !== "container") {
+        options.set(
+          key,
+          <label className="block-field wide" key={key}>
+            <input type="checkbox" checked={checked} onChange={toggle} />
+            <span>{t(labels[key])}</span>
+          </label>,
+        );
+        continue;
+      }
       flags.push(
         <Menu.CheckboxItem
           key={key}
@@ -652,7 +741,7 @@ function Builder({
       );
     }
     const visible = fields.filter((f) => !hidden.has(f.key));
-    return { emoji, caption, description, size, flags, visible };
+    return { emoji, caption, description, size, flags, visible, options };
   }
   function field(node, spec, index) {
     const { first, last } = spec;
@@ -953,6 +1042,14 @@ function Builder({
       setClosed(next);
     }
     const editCode = () => openCode(first.from, node.last.to);
+    const more = !!extra.options?.size;
+    const showMore = expanded.has(first);
+    function toggleMore() {
+      const next = new Set(expanded);
+      if (showMore) next.delete(first);
+      else next.add(first);
+      expand(next);
+    }
     return (
       <div
         key={index}
@@ -1041,17 +1138,16 @@ function Builder({
             </label>
           ) : (
             !isButton &&
-            (name !== "text" || error || !fields) && (
-              invocation ? (
-                <button className="expression" onClick={editCode}>
-                  {source.text.slice(first.from, node.last.to)}
-                </button>
-              ) : (
-                <span className="leaf-name" title={name}>
-                  {title}
-                </span>
-              )
-            )
+            (name !== "text" || error || !fields) &&
+            (invocation ? (
+              <button className="expression" onClick={editCode}>
+                {source.text.slice(first.from, node.last.to)}
+              </button>
+            ) : (
+              <span className="leaf-name" title={name}>
+                {title}
+              </span>
+            ))
           )}
           {!entry && !isButton && extra.emoji}
           {extra.size}
@@ -1064,6 +1160,16 @@ function Builder({
           {(!children || (inlineFields && !collapsed)) && fields}
           {children && !(group && inlineFields && !collapsed) && (
             <div className="spacer" />
+          )}
+          {more && !collapsed && (
+            <button
+              className="block-options-toggle"
+              aria-expanded={showMore}
+              onClick={toggleMore}
+            >
+              {t("More|Ещё")}
+              <Icon paths={showMore ? ChevronUp : ChevronDown} />
+            </button>
           )}
           {quickAdd && children ? (
             <button
@@ -1136,6 +1242,14 @@ function Builder({
             </button>
           )}
         </div>
+        {more && showMore && !collapsed && (
+          <div className="block-options">
+            {[...extra.options.values()]}
+            <button className="options-done" onClick={toggleMore}>
+              {t("Done|Готово")}
+            </button>
+          </div>
+        )}
         {picker?.at === node && movePicker(picker)}
         {children && !collapsed && (
           <div className="component-body">
@@ -1263,7 +1377,9 @@ export function mountVisual(element, source, getRanges, t, openCode, choose) {
         model &&
           (model.roots.length ||
             !model.tokens.length ||
-            ["struct", "const", "component"].includes(model.tokens[0].value)) ? (
+            ["struct", "const", "component"].includes(
+              model.tokens[0].value,
+            )) ? (
           <Builder
             key={key}
             {...{

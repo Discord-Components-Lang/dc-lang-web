@@ -239,6 +239,9 @@ export function editor(id, change, cursor, ask) {
         userEvent: "input.visual",
       });
     },
+    replaceRanges(changes) {
+      view.dispatch({ changes, userEvent: "input.visual" });
+    },
     get canUndo() {
       return undoDepth(view.state) > 0;
     },

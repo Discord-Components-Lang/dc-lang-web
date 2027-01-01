@@ -885,3 +885,106 @@
   > .block-fields {
   grid-template-columns: minmax(0, 1fr);
 }
+
+.component-line .block-options-toggle {
+  flex: none;
+  font-size: 13px;
+  color: #adbaff;
+  gap: 4px;
+  padding: 6px;
+  margin-left: auto;
+}
+.block-options-toggle[aria-expanded="true"] {
+  background: #414578;
+  color: #eff0ff;
+}
+.component-line .block-options-toggle + .component-more {
+  margin-left: 0;
+}
+.block-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 4px 8px 12px var(--indent);
+  padding: 12px;
+  border-top: 1px solid var(--line);
+  background: #ffffff04;
+  border-radius: 0 0 8px 8px;
+}
+.block-options select {
+  background: var(--card);
+  border: 1px solid #404149;
+  border-radius: 6px;
+  padding: 8px;
+  font-size: 13px;
+}
+.block-options .block-field:has(input[type="checkbox"]) {
+  cursor: pointer;
+}
+.option-choices,
+.add-value,
+.optional-color {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.option-choices {
+  flex-wrap: wrap;
+}
+.option-choices button,
+.block-options .add-color,
+.options-done,
+.add-value button {
+  background: #ffffff0d;
+  font-size: 13px;
+  gap: 4px;
+  color: #dcdeea;
+  min-height: 32px;
+}
+.option-choices button[aria-pressed="true"],
+.block-options .options-done {
+  background: #414578;
+  color: #eff0ff;
+}
+.option-choices button:hover:enabled,
+.block-options .options-done:hover {
+  background: #515782;
+}
+.options-done {
+  grid-column: 1/-1;
+  justify-self: end;
+  padding: 6px 16px;
+}
+.add-value {
+  margin-top: 4px;
+}
+.add-value button {
+  flex: none;
+}
+.add-value button:disabled {
+  opacity: 0.5;
+}
+.optional-color .block-color {
+  flex: 1;
+}
+@container (width < 560px) {
+  .component-line:has(> .block-options-toggle) {
+    flex-wrap: wrap;
+  }
+  .component-line:has(> .block-options-toggle) > .block-fields {
+    order: 1;
+    flex-basis: 100%;
+  }
+  .block-options {
+    margin: 4px 0 12px;
+    padding: 8px;
+  }
+  .component-line:has(> .block-options-toggle) .input-style {
+    max-width: 45%;
+  }
+  .component-line:has(> .block-options-toggle) > .leaf-name {
+    flex: 1;
+    min-width: 48px;
+  }
+}
