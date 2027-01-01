@@ -1,3 +1,4 @@
+import { fileKey, validPath } from "./names.js";
 import project from "../exchange/project.schema.json" with { type: "json" };
 import graph from "../exchange/graph.schema.json" with { type: "json" };
 import { compare } from "./compare.js";
@@ -29,7 +30,11 @@ export function pack({ id, document: d }, onlyGraph = false) {
       time,
       imported,
     })),
-    settings: map(d.settings, ({ input, context }) => ({ input, context })),
+    settings: map(d.settings, ({ input, context, caption }) => ({
+      input,
+      context,
+      caption,
+    })),
     layout: map(d.layout, position),
     view: d.view ? { ...position(d.view), z: d.view.z } : undefined,
     links,
@@ -100,18 +105,13 @@ export function unpack(text, onlyGraph, t) {
   if (!onlyGraph) {
     const names = new Set();
     for (const { name } of Object.values(data.files)) {
-      if (
-        !name.trim() ||
-        /[\\/:*?"<>|\x00-\x1f]/.test(name) ||
-        /^\.+$/.test(name) ||
-        names.has(name.toLowerCase())
-      )
+      if (!validPath(name) || names.has(fileKey(name)))
         throw Error(
           t("Invalid or duplicate file|Некорректный или повторный файл") +
             " " +
             name,
         );
-      names.add(name.toLowerCase());
+      names.add(fileKey(name));
     }
   }
   return data;

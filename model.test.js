@@ -601,3 +601,55 @@ test("jsonb UTF-8 limit, atomic import, stale undo and quota", async () => {
     s.account("", null);
   }
 });
+
+import {
+  fileKey,
+  validPath,
+  cardTitle,
+  heading,
+  suggest,
+} from "./playground/names.js";
+test("Discord titles, path collisions and existing graph keys", () => {
+  assert.equal(
+    heading("## ** **\n> ### **[Каталог](https://example.org)**\nBody"),
+    "Каталог",
+  );
+  assert.equal(heading(" \n###\n---"), "");
+  const taken = new Set(["Imported", "CAFÉ", "03"].map(fileKey));
+  assert.equal(suggest("", "", taken), "Imported2");
+  assert.equal(suggest("", "Café", taken), "Café (2)");
+  assert.equal(suggest("03.json", "Каталог", taken), "03 (2)");
+  assert.equal(suggest("..", "Каталог", taken), "Каталог");
+  assert.equal(cardTitle("Папка/03-abc", "Каталог"), "03 · Каталог");
+  assert.equal(cardTitle("03", "03 · Каталог"), "03 · Каталог");
+  for (const name of [
+    "",
+    "/a",
+    "a/",
+    "a//b",
+    "a/../b",
+    "a/./b",
+    "a\\b",
+    "a:b",
+    'a"b',
+    "a$b",
+  ])
+    assert(!validPath(name));
+  const { full } = largeProject();
+  const [a, b] = Object.values(full.files);
+  a.name = "Один/03";
+  b.name = "Два/03";
+  const updated = structuredClone(full);
+  updated.settings[full.links[0].from] = { caption: "Каталог" };
+  assert.equal(compare(full, updated).settings.length, 1);
+  const backup = () =>
+    unpack(
+      JSON.stringify(pack({ id: crypto.randomUUID(), document: updated })),
+      false,
+      english,
+    );
+  assert.deepEqual(backup(), updated);
+  assert.deepEqual(updated.links, full.links);
+  Object.values(updated.files)[1].name = "ОДИН/03";
+  assert.throws(backup, /duplicate/);
+});

@@ -103,6 +103,17 @@ export async function testProjects(browser, url) {
     await drag("C", "open", "D");
     await drag("D", null, "A");
     assert.equal((await snapshots())[0].links.length, 4);
+    const links = (await snapshots())[0].links;
+    const label = (name) => tile(name).locator("button > strong");
+    assert.equal(await label("A").textContent(), "A");
+    assert.equal(await label("B").textContent(), "Here");
+    assert.equal(await label("D").textContent(), "Test");
+    p.once("dialog", (d) => d.accept("Start here"));
+    await tile("A")
+      .getByRole("button", { name: "Edit card title" })
+      .press("Enter");
+    assert.equal(await label("A").textContent(), "Start here");
+    assert.deepEqual((await snapshots())[0].links, links);
     assert.deepEqual((await snapshots())[0].files, original);
     await p.click("#play");
     assert.deepEqual(await exports(), baseline);
@@ -158,6 +169,13 @@ export async function testProjects(browser, url) {
     await p.reload({ waitUntil: "networkidle" });
     await tile("A").locator("[data-action=go]").waitFor();
     assert.deepEqual((await snapshots())[0].layout, layout);
+    assert.equal(await label("A").textContent(), "Start here");
+    p.once("dialog", (d) => d.accept(""));
+    await tile("A")
+      .getByRole("button", { name: "Edit card title" })
+      .press("Enter");
+    assert.equal(await label("A").textContent(), "A");
+    assert.deepEqual((await snapshots())[0].links, links);
     await p.click("#play");
     await p.selectOption("#projects", { label: "Other" });
     await p.click("#source .cm-content");

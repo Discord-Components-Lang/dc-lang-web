@@ -120,8 +120,19 @@
         ></span>
         <textarea spellcheck="false" autofocus></textarea>
       </label>
+      <div class="naming" hidden>
+        <label
+          ><span data-t="File path (.dc)|Путь файла (.dc)"></span>
+          <input name="path" autocomplete="off" spellcheck="false" />
+        </label>
+        <label
+          ><span data-t="Card title|Подпись карточки"></span>
+          <input name="caption" autocomplete="off" />
+        </label>
+        <output></output>
+      </div>
       <div role="alert"></div>
-      <pre aria-label="Imported.dc"></pre>
+      <pre></pre>
       <footer hidden>
         <button class="download" data-t="Download .dc|Скачать .dc"></button>
         <button

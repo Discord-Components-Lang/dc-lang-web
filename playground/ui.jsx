@@ -1,3 +1,4 @@
+import { fileKey, validPath, stem } from "./names.js";
 import { Account } from "./account";
 // Adapted from shadcn/ui (new-york-v4, MIT). Only the variants used here
 // are included. Project CSS replaces Tailwind utilities.
@@ -243,15 +244,12 @@ function FileList({ importJson, t, active, samples, openFile, home = false }) {
   );
   function submit(e) {
     e.preventDefault();
-    const name = e.currentTarget.elements.filename.value
-      .trim()
-      .replace(/\.dc$/i, "")
-      .trim();
-    if (!name || /[\\/:*?"<>|\x00-\x1f]/.test(name) || /^\.+$/.test(name))
+    const name = stem(e.currentTarget.elements.filename.value);
+    if (!validPath(name))
       return setError(t("Enter a valid filename|Введите допустимое имя файла"));
     if (
       [...files.keys(), ...samples.map((s) => s.name)].some(
-        (n) => n.toLowerCase() === name.toLowerCase(),
+        (n) => fileKey(n) === fileKey(name),
       )
     )
       return setError(t("This name is already in use|Это имя уже занято"));

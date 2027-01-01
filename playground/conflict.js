@@ -80,7 +80,7 @@ export function review(p, t, download) {
         ? new Map([
             ["link", "Link|Связь"],
             ["file", "File|Файл"],
-            ["settings", "Preview|Превью"],
+            ["settings", "Card settings|Настройки карточек"],
             ["layout", "Layout|Раскладка"],
             ["project", "Project|Проект"],
             ["restore", "Restore|Восстановление"],
@@ -211,7 +211,7 @@ export function review(p, t, download) {
     if (delta.view)
       delta.layout.push({ key: "view", a: local?.view, b: cloud?.view });
     for (const [label, items] of [
-      ["Preview settings|Настройки превью", delta.settings],
+      ["Card settings|Настройки карточек", delta.settings],
       ["Layout|Раскладка", delta.layout],
     ]) {
       const group = section(list, t(label), items.length);

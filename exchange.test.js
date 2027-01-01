@@ -8,7 +8,10 @@ import { pathToFileURL } from "node:url";
 export async function testExchange(browser, url) {
   const { full } = largeProject();
   full.view = { x: -1, y: 4, z: 0.7 };
-  full.settings[full.links[0].from] = { input: "{}" };
+  full.settings[full.links[0].from] = { input: "{}", caption: "Каталог" };
+  const [a, b] = Object.values(full.files);
+  a.name = "Модалки/03";
+  b.name = "Каталог/03";
   const id = crypto.randomUUID();
   const errors = [];
   const page = async (locale) => {

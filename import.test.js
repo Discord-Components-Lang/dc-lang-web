@@ -26,7 +26,7 @@ export async function testImport(browser, url) {
     if (i)
       assert.equal(
         await page.locator("#file span").first().innerText(),
-        i === 1 ? "Imported.dc" : "Imported2.dc",
+        i === 1 ? "Rewards (2).dc" : "Feedback (2).dc",
       );
     const path = "examples/expected/" + name + ".json";
     const source = readFileSync(
@@ -36,12 +36,13 @@ export async function testImport(browser, url) {
     await raw.fill(readFileSync(path, "utf8"));
     await dialog.locator("pre").waitFor();
     assert.equal(await dialog.locator("pre").textContent(), source);
-    await dialog.locator("input").setInputFiles(path);
+    await dialog.locator("input[type=file]").setInputFiles(path);
     await dialog.locator(".download").waitFor();
     const [download] = await Promise.all([
       page.waitForEvent("download"),
       dialog.locator(".download").click(),
     ]);
+    assert.equal(download.suggestedFilename(), name + " (2).dc");
     assert.equal(readFileSync(await download.path(), "utf8"), source);
     await dialog.locator(".create").click();
     await page.locator("#visual [data-kind]").first().waitFor();
@@ -190,4 +191,100 @@ export async function testImport(browser, url) {
   );
   await page.close();
   console.log("Discord JSON imports, downloads and offline previews OK");
+}
+
+export async function testTitles(browser, url) {
+  const page = await browser.newPage({
+    locale: "ru",
+    viewport: { width: 375, height: 720 },
+    permissions: ["clipboard-read", "clipboard-write"],
+  });
+  page.setDefaultTimeout(12000);
+  try {
+    await page.goto(url, { waitUntil: "networkidle" });
+    const dialog = page.locator("#import-dialog");
+    const path = dialog.locator("[name=path]");
+    const caption = dialog.locator("[name=caption]");
+    const create = dialog.locator(".create");
+    const json = JSON.stringify({
+      components: [{ type: 10, content: "## **Каталог**\nТовары" }],
+    });
+    const open = async (first = false) => {
+      if (!first) await page.click("#file");
+      await page.locator(".import-json:visible").press("Enter");
+    };
+    const upload = async () => {
+      await dialog
+        .locator("input[type=file]")
+        .setInputFiles({
+          name: "03.json",
+          mimeType: "application/json",
+          buffer: Buffer.from(json),
+        });
+      await path.waitFor();
+    };
+    await open(true);
+    await upload();
+    assert.equal(await path.inputValue(), "03.dc");
+    assert.equal(await caption.getAttribute("placeholder"), "Каталог");
+    assert(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth));
+    await create.press("Enter");
+    await page
+      .locator("#preview")
+      .getByText("Каталог", { exact: false })
+      .first()
+      .waitFor();
+    await open();
+    await upload();
+    assert.equal(await path.inputValue(), "03 (2).dc");
+    for (const invalid of ["../03", "03.DC", "a//b", "a$b"]) {
+      await path.fill(invalid);
+      await create.press("Enter");
+      assert(await dialog.locator("[role=alert]").innerText());
+    }
+    await path.fill("Архив/03.dc");
+    await caption.fill("Витрина");
+    const event = page.waitForEvent("download");
+    await dialog.locator(".download").press("Enter");
+    const file = await event;
+    assert.equal(file.suggestedFilename(), "03.dc");
+    assert.equal(
+      readFileSync(await file.path(), "utf8"),
+      await dialog.locator("pre").textContent(),
+    );
+    await create.press("Enter");
+    await page.locator("#file").getByText("Архив/03.dc").waitFor();
+    await open();
+    await page.evaluate((text) => navigator.clipboard.writeText(text), json);
+    await dialog.locator("textarea").press("Control+v");
+    await path.waitFor();
+    assert.equal(await path.inputValue(), "Каталог.dc");
+    await dialog.locator(".cancel").press("Enter");
+    await page.click("#board");
+    const check = async () => {
+      for (const [name, title] of [
+        ["03.dc", "03 · Каталог"],
+        ["Архив/03.dc", "03 · Витрина"],
+      ]) {
+        const tile = page
+          .locator(".tile")
+          .filter({
+            has: page.getByText(name + " · Imported", { exact: true }),
+          });
+        await tile.locator("strong").first().waitFor();
+        assert.equal(
+          await tile.locator("button > strong").textContent(),
+          title,
+        );
+      }
+    };
+    await check();
+    await page.reload({ waitUntil: "networkidle" });
+    await check();
+    console.log(
+      "RU mobile card titles, clipboard, paths, download and reload OK",
+    );
+  } finally {
+    await page.close();
+  }
 }

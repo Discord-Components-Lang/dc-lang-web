@@ -4,6 +4,7 @@ import { library } from "./library";
 import { space } from "./space";
 import { simulation } from "./simulation";
 import "./projects.css";
+import { leaf } from "./names.js";
 import { setupImport } from "./import";
 import { draftHint, mountVisual } from "./visual.jsx";
 import { assistant } from "./assist";
@@ -71,17 +72,12 @@ const ask = assistant(script, () => module, project);
 ask.open = (path) => load(path.slice(0, -3));
 const openImport = setupImport(
   ask,
-  (text) => {
+  () => [...files.keys(), ...samples.map((s) => s.name)],
+  (text, name, caption) => {
     save();
     if (dirty) return false;
-    const names = new Set(
-      [...files.keys(), ...samples.map((s) => s.name)].map((n) =>
-        n.toLowerCase(),
-      ),
-    );
-    let name = "Imported";
-    for (let i = 2; names.has(name.toLowerCase()); i++) name = "Imported" + i;
-    if (!saveFile(name, text, "Imported", true)) return false;
+    if (files.has(name) || !saveFile(name, text, "Imported", true, caption))
+      return false;
     load(name);
     mode(true);
     return true;
@@ -542,7 +538,7 @@ function download(blob, filename) {
 async function exportFile(format, action) {
   if (format !== "dc" && !answer?.output) return;
   const filename =
-    format === "dc" ? active + ".dc" : answer.name + "." + format;
+    format === "dc" ? leaf(active) + ".dc" : answer.name + "." + format;
   const content = format === "dc" ? source.text : answer?.output;
   try {
     if (action === "download") {

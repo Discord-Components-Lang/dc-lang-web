@@ -1,4 +1,42 @@
 import { outline } from "./blocks";
+import { heading } from "./names.js";
+
+// Read literal arguments from the parsed declaration, including nested containers.
+function automaticTitle(root, source) {
+  function literal(field) {
+    if (!field) return "";
+    const raw = source
+      .slice(field.eq?.to ?? field.first.from, field.last.to)
+      .trim();
+    if (!raw.startsWith('"')) return "";
+    try {
+      return JSON.parse(raw.replace(/\\\$/g, "$").replace(/\n/g, "\\n"));
+    } catch {
+      return "";
+    }
+  }
+  if (root.name === "modal") {
+    const title = literal(
+      root.fields?.find((f) => f.header && f.first.value === "title"),
+    ).trim();
+    if (title) return title;
+  }
+  function visit(node) {
+    if (node.name === "text") {
+      const title = heading(
+        literal(node.fields.find((f) => f.key === "content")),
+      );
+      if (title) return title;
+    }
+    for (const child of node.children ?? []) {
+      const title = visit(child);
+      if (title) return title;
+    }
+    return "";
+  }
+  return visit(root);
+}
+
 export function declarations(file, ranges) {
   const { source, id } = file;
   let roots;
@@ -16,6 +54,7 @@ export function declarations(file, ranges) {
   return roots.map((root) => ({
     key: id + ":" + root.title,
     name: root.title,
+    automatic: automaticTitle(root, source),
     kind: root.name,
     file,
     root,

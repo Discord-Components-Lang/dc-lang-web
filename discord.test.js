@@ -460,6 +460,7 @@ try {
     (x) => x.document?.name === "Survey",
   );
   assert.equal(imported.document.links.length, 2);
+  assert.equal(Object.values(imported.document.settings)[0].caption, "Welcome");
   assert.equal(imported.version, 1);
   await exchange.getByText("Отменить импорт").press("Enter");
   await exchange.getByText("Сохранено локально").waitFor();

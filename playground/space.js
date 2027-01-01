@@ -1,3 +1,4 @@
+import { cardTitle } from "./names.js";
 import { files, current, changed } from "./files";
 import { matches, eventFor, reconcile } from "./cards";
 import { createPreview } from "./preview";
@@ -390,7 +391,7 @@ export function space(host, sim, t, open, catalog) {
         if (buttons.filter((n) => n.dataset.action === id).length > 1) {
           c.title.title =
             t("Ambiguous custom_id|Неоднозначный custom_id") + " " + id;
-          c.title.textContent += " ⚠ " + id;
+          c.title.firstElementChild.textContent += " ⚠ " + id;
           continue;
         }
         if (b.disabled) continue;
@@ -440,12 +441,42 @@ export function space(host, sim, t, open, catalog) {
       handle.className = "handle";
       handle.onpointerdown = (e) => track(e, c);
       handle.title = t("Move card · arrow keys|Переместить карточку · стрелки");
-      c.title = add(
-        c.node,
-        "button",
-        c.name + " · " + c.file.name + ".dc",
-        () => (start ? connect(c) : open(c)),
-      );
+      c.title = add(c.node, "button", "", () => (start ? connect(c) : open(c)));
+      const label = add(c.title, "strong");
+      add(c.title, "small", " " + c.file.name + ".dc · " + c.name);
+      function updateTitle() {
+        const manual = doc.settings[c.key]?.caption;
+        label.textContent = cardTitle(
+          c.file.name,
+          (typeof manual === "string" && manual.trim()) ||
+            c.automatic ||
+            c.name,
+        );
+        c.title.title = c.title.textContent;
+      }
+      updateTitle();
+      const edit = add(c.node, "button", "✎", () => {
+        const value = prompt(
+          t(
+            "Card title (empty for automatic)|Подпись карточки (пусто для автоматической)",
+          ),
+          doc.settings[c.key]?.caption || "",
+        );
+        if (
+          value === null ||
+          value.trim() === (doc.settings[c.key]?.caption || "")
+        )
+          return;
+        const settings = (doc.settings[c.key] ??= {});
+        if (value.trim()) settings.caption = value.trim();
+        else delete settings.caption;
+        changed(undefined, "settings");
+        updateTitle();
+        begin(start);
+      });
+      edit.title = t("Edit card title|Изменить подпись карточки");
+      edit.setAttribute("aria-label", edit.title);
+      edit.hidden = c.kind === "error";
       if (c.kind === "component") {
         const context = add(c.node, "select");
         for (const name of [
