@@ -1,21 +1,41 @@
-**English** · [Русский](README.ru.md)
-
-<p align="center">
+<div align="center">
+  <p><a href="README.ru.md">Русский</a> · <strong>English</strong></p>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset=".github/logo-dark.svg">
-    <img alt="DC Lang" width="360" src=".github/logo-light.svg">
+    <source media="(prefers-color-scheme: light)" srcset=".github/logo-light.svg">
+    <img alt="DC Lang" src=".github/logo-light.svg" width="420">
   </picture>
-</p>
+  <p>Build Discord messages in your browser and export JSON or a PNG preview.</p>
+</div>
 
-# DC Lang · Web
+<div align="center">
 
-[Open the editor](https://dcl.ynovka.ru/)
+[![DC Lang-0.6.0](https://img.shields.io/badge/DC_Lang-0.6.0-5865f2)](https://github.com/Discord-Components-Lang/.github/blob/main/spec/index.md) [![Apache 2.0](https://img.shields.io/badge/license-Apache--2.0-286a92)](LICENSE)
+
+<a href="#first-message">First message</a> · <a href="#build-locally">Build locally</a> · <a href="#optional-discord-integration">Optional Discord integration</a> · <a href="#modules">Modules</a>
+</div>
+
+---
+
+## First message
+
+[Open the editor](https://dcl.ynovka.ru/), choose **+ New project**, give it a name and choose **New file**. Name the file `Hello` and replace its contents.
+
+```dc
+message Hello(name: String = "Ada") {
+    text("Hello, $name!")
+}
+```
+
+Press **Ctrl+Enter**. The preview shows **Hello, Ada!** Change `Ada` to your name and copy the JSON. No account or bot token is required.
+
+Guest projects stay in this browser. Download your files before clearing site data. To sync, sign in with Discord and copy the project to your account. Open the project space to connect buttons to messages and test transitions locally.
 
 Edit a .dc message or modal, set defaults in the declaration and copy or download .dc, .json or a .png preview. Switch between English and Russian in the header. The [guide](docs/guide.js) and [playground](playground/PLAN.md) run in one static page.
 
 ## Build locally
 
-Check out dc-lang-web and dc-lang-rust (71cd005, including crates/core and crates/lsp) as siblings. Use stable Rust with rustup, Node.js 24+ with npm and Python 3. Run from dc-lang-web.
+Check out dc-lang-web, dc-lang-intellij (62c0034) and dc-lang-rust (71cd005, including crates/core and crates/lsp) as siblings. Use stable Rust with rustup, Node.js 24+ with npm and Python 3. Run from dc-lang-web.
 
 ```sh
 rustup target add wasm32-unknown-unknown
@@ -24,7 +44,7 @@ npm run build
 npm start
 ```
 
-Open [the playground](http://127.0.0.1:4173/) or [the guide](http://127.0.0.1:4173/#docs). Open LevelUp, wait for the first preview and disconnect. Use Ctrl+Enter to render immediately. Click the filename to find a recent file or create one. Choose the component above the preview. The editor saves changes and the selection to localStorage every 10 seconds, on file switches and when leaving the page. It requests persistent storage on the first file action. The browser may decline or clear data. Download important files as .dc. Reloading requires access to the site.
+Open [the playground](http://127.0.0.1:4173/) or [the guide](http://127.0.0.1:4173/#docs). Open LevelUp, wait for the first preview and disconnect. Use Ctrl+Enter to render immediately. Click the filename to find a recent file or create one. Choose the component above the preview. The browser may clear local storage. Download important files as .dc. Reloading requires access to the site.
 
 The [toolbar](playground/ui.jsx) uses locally bundled shadcn/ui Button and DropdownMenu components adapted to the project CSS. CodeMirror handles editing. A worker runs dc-lang-core compiled to WebAssembly with a four-second timeout. Templates compile in the browser. Fonts, scripts, examples and the compiler are bundled. No bot token is needed. The Discord preview supports basic Markdown and does not send interactions. Rust diagnostics retain their original wording. Clipboard access requires localhost or HTTPS.
 
@@ -55,13 +75,13 @@ npm test
 
 Tests build the site, run Rust adapter checks and exercise desktop and mobile layouts in Chromium at /dc-lang-web/ with the network disabled after loading. Welcome and Feedback match the reference JSON structurally. Rewards uses different generated component IDs. Tests validate their positivity and uniqueness before ignoring only those IDs.
 
-Run `cargo build --locked` before using the local command. It accepts a file path and declaration name, reads a JSON object from stdin and writes the payload to stdout. See [Rust](examples/welcome.rs), [Python](docs/welcome.py) and [Java](docs/Welcome.java). The latter two call this process while the SDK checkouts contain only plans.
+Run `cargo build --locked` before using the local command. It accepts a file path and declaration name, reads a JSON object from stdin and writes the payload to stdout. See [Rust](examples/welcome.rs), [Python](docs/welcome.py) and [Java](docs/Welcome.java). The latter two call this process. Python also has a [native binding](https://github.com/Discord-Components-Lang/dc-lang-python).
 
 The browser saves your language, file, component and cursor. The logo opens the home page. Under the preview, choose a channel or paste a Discord message link. A bare message ID needs a selected or remembered channel. Done saves the binding per account, file and component without sending. The arrow offers the opposite action. Only messages by this bot can be edited.
 
 ## GitHub Pages
 
-[DC Lang Pages](.github/workflows/pages.yml) is manual. It needs readable sibling repositories under the same owner with compatible default branches. A normal run builds and tests the dist artifact. For an authorized release, select GitHub Actions as the Pages source and explicitly enable deploy on main. Relative resource URLs support the project prefix.
+[DC Lang Pages](.github/workflows/pages.yml) is manual. It needs readable sibling repositories under the same owner with the commits pinned in the workflow. A normal run builds and tests the dist artifact. For an authorized release, select GitHub Actions as the Pages source and explicitly enable deploy on main. Relative resource URLs support the project prefix.
 
 [Apache License 2.0](LICENSE)
 
@@ -105,4 +125,4 @@ import { BRAND, Player, Greeting } from "./shared.dc"
 message Main(player: Player) { text(BRAND) Greeting(player) }
 ```
 
-Use Ctrl+Space in the quoted path, import list or call. F12 opens the source declaration. Edit BRAND and check the Main preview. Only local const, struct and component declarations can be imported. Cycles and paths outside the project are rejected.Files persist in this browser. Download each source separately.
+Use Ctrl+Space in the quoted path, import list or call. F12 opens the source declaration. Edit BRAND and check the Main preview. Only local const, struct and component declarations can be imported. Cycles and paths outside the project are rejected. Files persist in this browser. Download each source separately.
