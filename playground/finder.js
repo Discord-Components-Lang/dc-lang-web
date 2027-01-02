@@ -1,3 +1,4 @@
+import { BACK, backLabel } from "./back.js";
 import { portKey, portLabel } from "./cards";
 const fold = (s) => s.normalize().toLowerCase();
 
@@ -39,6 +40,7 @@ export function finder(host, cards, doc, t, jump, edit) {
   let links, selected, timer;
   const failure = t("Render error|Ошибка рендера");
   function side(key) {
+    if (key === BACK) return { title: t(backLabel), detail: "" };
     const c = cards.get(key);
     if (!c) return { title: t("Missing card|Нет карточки"), detail: key };
     return {

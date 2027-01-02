@@ -1,3 +1,4 @@
+import { BACK, backLabel } from "./back.js";
 import { pack } from "./exchange";
 import { tooLarge } from "./size";
 import { compare, lines } from "./compare";
@@ -208,7 +209,7 @@ export function review(p, t, download) {
               ? e.custom_id + " · " + e.value
               : (e.button ?? e.event)) +
             " → " +
-            endpoint(doc, e.to),
+            (e.to === BACK ? t(backLabel) : endpoint(doc, e.to)),
         ).dataset.sign = sign;
     if (delta.view)
       delta.layout.push({ key: "view", a: local?.view, b: cloud?.view });

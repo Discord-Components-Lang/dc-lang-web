@@ -1,3 +1,4 @@
+import { BACK } from "./back.js";
 import { fileKey, validPath } from "./names.js";
 import project from "../exchange/project.schema.json" with { type: "json" };
 import graph from "../exchange/graph.schema.json" with { type: "json" };
@@ -9,6 +10,7 @@ const map = (values, f) =>
 const position = ({ x, y }) => ({ x, y });
 export function pack({ id, document: d }, onlyGraph = false) {
   const ref = (key) => {
+    if (key === BACK) return BACK;
     const [id, declaration] = key.split(":");
     return { id, path: (d.files[id]?.name ?? id) + ".dc", declaration };
   };

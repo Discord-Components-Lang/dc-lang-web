@@ -1,3 +1,4 @@
+import { BACK } from "./back.js";
 import { current, files, changed } from "./files";
 import { eventFor, matches, declarations, wrapper } from "./cards";
 import { createPreview } from "./preview";
@@ -57,6 +58,10 @@ export function simulation({ ask, t, notice, navigate, refresh }) {
   function run(event) {
     const edge = current.document.links.find((e) => matches(e, event));
     if (!edge) return false;
+    if (edge.to === BACK) {
+      notice("Back link requires an update|Для возврата обновите страницу");
+      return true;
+    }
     jump(edge.to, dialog.open ? modal : event.from);
     return true;
   }

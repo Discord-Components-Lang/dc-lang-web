@@ -1,3 +1,4 @@
+import { BACK, backLabel } from "./back.js";
 import { renderedControls } from "./cards";
 import { commitImport, owner } from "./files";
 import { pack, unpack, maxBytes, planLinks } from "./exchange";
@@ -246,7 +247,7 @@ export function transfer(p, t, download, sim, exportOnly = false) {
             ? e.custom_id + " · " + e.value
             : (e.button ?? "submit")) +
           " → " +
-          name(e.to);
+          (e.to === BACK ? t(backLabel) : name(e.to));
         add(
           delta,
           "pre",
