@@ -55,6 +55,32 @@
             },
             "required": ["from", "event", "to"],
             "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "from": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}:[A-Za-z_][A-Za-z_0-9]*$"
+              },
+              "event": {
+                "const": "select"
+              },
+              "to": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}:[A-Za-z_][A-Za-z_0-9]*$"
+              },
+              "custom_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "value": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": ["from", "event", "custom_id", "to", "value"],
+            "additionalProperties": false
           }
         ]
       }
@@ -122,10 +148,19 @@
       "additionalProperties": {
         "type": "object",
         "properties": {
-          "caption": { "type": "string" },
-          "zone": { "type": "string", "minLength": 1 },
-          "collapsed": { "type": "boolean" },
-          "pinned": { "type": "boolean" },
+          "caption": {
+            "type": "string"
+          },
+          "zone": {
+            "type": "string",
+            "minLength": 1
+          },
+          "collapsed": {
+            "type": "boolean"
+          },
+          "pinned": {
+            "type": "boolean"
+          },
           "input": {
             "type": "string"
           },

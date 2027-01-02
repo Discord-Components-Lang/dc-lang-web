@@ -157,3 +157,9 @@ In **Projects**, choose **JSON** next to a project. Check sources and preview in
 Review the differences. Merge keeps existing transitions and skips identical ones. For a conflicting target, correct the file or choose Replace to replace the entire graph. Invalid links block the import. Undo remains available until you close the dialog or the project changes.
 
 Imports accept UTF-8 up to 16 MiB. The cloud limit is 4 MiB for the PostgreSQL jsonb::text document including whitespace and revision metadata. Download oversized projects and reduce their size to resume sync. If browser storage fills up, use **Unsaved · JSON** before closing the tab.
+
+### String select transitions
+
+In Space, click **Connect**, open a menu, pick an option and choose a target. Alternatively, use **New link** to search by label, emoji, custom_id or value. Disabled menus and unlinked options do not navigate. For multiple selections, press **Confirm**, then choose one destination if several apply. Use the arrow keys, Enter and Escape in the option menu.
+
+The v1 project and graph formats store a `select` event with the menu’s `custom_id` and the option’s `value`. Labels and emoji can change without breaking links. Source and Discord JSON stay unchanged. Refresh all tabs before exchanging files. Older versions cannot import JSON containing these links.

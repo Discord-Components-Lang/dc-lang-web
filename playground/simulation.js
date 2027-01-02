@@ -90,6 +90,42 @@ export function simulation({ ask, t, notice, navigate, refresh }) {
   back.onclick = () => history.length && jump(history.pop());
   function bind(host, key, link) {
     const root = host.shadowRoot;
+    root.addEventListener("dc-select", (e) => {
+      if (link?.() || e.target.disabled) return;
+      const { select, options, choose } = e.detail;
+      if (
+        [...root.querySelectorAll("[data-select]")].filter(
+          (n) => n.dataset.select === select.custom_id,
+        ).length !== 1
+      )
+        return notice("Ambiguous custom_id|Неоднозначный custom_id");
+      const targets = new Map();
+      for (const option of options) {
+        if (select.options.filter((o) => o.value === option.value).length !== 1)
+          return notice("Ambiguous value|Неоднозначное значение");
+        const event = {
+          from: key(),
+          event: "select",
+          custom_id: select.custom_id,
+          value: option.value,
+        };
+        const edge = current.document.links.find((x) => matches(x, event));
+        if (edge && !targets.has(edge.to))
+          targets.set(edge.to, { option, to: edge.to, go: () => run(event) });
+      }
+      if (targets.size === 1) targets.values().next().value.go();
+      else if (targets.size > 1)
+        choose(
+          [...targets.values()].map(({ option, to, go }) => ({
+            option,
+            go,
+            target:
+              (current.document.files[to.split(":")[0]]?.name ?? "?") +
+              ".dc · " +
+              to.split(":")[1],
+          })),
+        );
+    });
     root.addEventListener("dc-submit", (e) => {
       if (run(eventFor(key()))) e.preventDefault();
     });

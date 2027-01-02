@@ -6,7 +6,7 @@
   "files": {
     "00000000-0000-4000-8000-000000000001": {
       "name": "Survey",
-      "source": "message Start { action_row { primary(\"Open\",\"open\") } }\nmodal Form(title=\"Survey\",custom_id=\"form\") { label(\"Name\") { short(\"name\") } }",
+      "source": "message Start { action_row { primary(\"Open\",\"open\") } action_row { string_select(\"route\") { option(\"Survey\",\"survey\") } } }\nmodal Form(title=\"Survey\",custom_id=\"form\") { label(\"Name\") { short(\"name\") } }",
       "target": "Start",
       "time": 1
     }
@@ -41,6 +41,13 @@
       "from": "00000000-0000-4000-8000-000000000001:Form",
       "event": "submit",
       "to": "00000000-0000-4000-8000-000000000001:Start"
+    },
+    {
+      "event": "select",
+      "custom_id": "route",
+      "value": "survey",
+      "from": "00000000-0000-4000-8000-000000000001:Start",
+      "to": "00000000-0000-4000-8000-000000000001:Form"
     }
   ]
 }

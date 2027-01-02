@@ -1,3 +1,4 @@
+import { testSelect } from "./select.test.js";
 import { testBatch } from "./batch.test.js";
 import { testLayout } from "./layout.test.js";
 import { testFinder } from "./finder.test.js";
@@ -84,6 +85,7 @@ try {
   await testProjects(browser, url);
   await testExchange(browser, url);
   await testFinder(browser, url);
+  await testSelect(browser, url);
   await testLayout(browser, url);
   await testAutosave(browser);
   const context = await browser.newContext({

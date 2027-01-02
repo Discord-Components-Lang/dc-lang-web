@@ -28,21 +28,20 @@ async function inspect(doc, refs, sim, t, dialog) {
     if (!origins.has(c.key)) continue;
     const r = await sim.draw(c, doc, sources);
     const payload = JSON.parse(r.output || r.partial || "{}");
-    const buttons = renderedControls(payload);
+    const controls = renderedControls(payload);
     for (const edge of origins.get(c.key)) {
       const select = edge.event === "select";
       const id = select ? edge.custom_id : edge.button;
-      const matches = buttons.filter(
+      const matches = controls.filter(
         (b) => b.type === (select ? 3 : 2) && b.custom_id === id,
       );
+      const [control] = matches;
       if (
-        select &&
-        matches.length === 1 &&
-        !matches[0].disabled &&
-        matches[0].options?.filter((o) => o.value === edge.value).length !== 1
+        matches.length !== 1 ||
+        control.disabled ||
+        (select &&
+          control.options?.filter((o) => o.value === edge.value).length !== 1)
       )
-        matches.length = 0;
-      if (matches.length !== 1 || matches[0].disabled)
         result.issues.push(
           select
             ? t(

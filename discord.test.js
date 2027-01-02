@@ -463,7 +463,8 @@ try {
   const imported = [...projects.values()].find(
     (x) => x.document?.name === "Survey",
   );
-  assert.equal(imported.document.links.length, 2);
+  assert.equal(imported.document.links.length, 3);
+  assert.equal(imported.document.links[2].value, "survey");
   assert.equal(Object.values(imported.document.settings)[0].caption, "Welcome");
   assert.equal(
     Object.values(imported.document.settings)[0].zone,
@@ -553,7 +554,7 @@ try {
   const batch = await batchReview(p);
   assert.equal(writes, previousWrites);
   await batch.locator(".apply").click();
-  await batch.waitFor({state:"hidden"});
+  await batch.waitFor({ state: "hidden" });
   await p.locator("#sync").getByText("Synced").waitFor();
   const after = projects.get(version.id);
   assert.equal(after.version, before + 1);

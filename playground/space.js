@@ -429,6 +429,20 @@ export function space(host, sim, t, open, catalog) {
           [...c.body.shadowRoot.querySelectorAll("[data-select]")].find(
             (n) => n.dataset.select === control.custom_id,
           );
+        if (node && linking) {
+          node.dataset.connect = "";
+          node.addEventListener("dc-select", (e) => {
+            const event = {
+              from: c.key,
+              event: "select",
+              custom_id: control.custom_id,
+              value: e.detail.options[0].value,
+            };
+            if (!c.ports.has(portKey(event))) return;
+            begin(event);
+            choose.focus();
+          });
+        }
         for (const b of select ? control.options || [] : [control]) {
           const key = portKey(
             select
@@ -440,7 +454,6 @@ export function space(host, sim, t, open, catalog) {
               : eventFor(c.key, control.custom_id),
           );
           if (
-            false && // Enable option binding after the database upgrade.
             node &&
             !node.disabled &&
             controls.filter(

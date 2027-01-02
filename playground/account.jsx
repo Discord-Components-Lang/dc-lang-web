@@ -124,7 +124,17 @@ export function Account({ toggleLanguage, ...props }) {
               ? s.user.id
               : "",
             (actor, changes) =>
-              rpc("dc_projects", { actor, changes }, Date.now() + 10000),
+              rpc(
+                "dc_projects",
+                {
+                  actor,
+                  changes: changes.map((item) => ({
+                    ...item,
+                    select_links: true,
+                  })),
+                },
+                Date.now() + 10000,
+              ),
           ),
         );
         const identity = s?.user?.identities?.find(

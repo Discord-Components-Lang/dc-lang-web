@@ -558,6 +558,25 @@ test("project and graph v1, legacy downloads and private fields", () => {
   }));
   const plan = (links, items = cards) =>
     planLinks(doc, links, items, true, english);
+  const option = graph.links[2];
+  const variants = [
+    { ...option, value: "other" },
+    { ...option, custom_id: "other" },
+  ];
+  assert.equal(plan(variants).added.length, 2);
+  assert.match(plan([option, option]).issues.join(), /Duplicate/);
+  assert.match(
+    plan([{ ...option, to: option.from }]).issues.join(),
+    /Different target/,
+  );
+  for (const field of ["custom_id", "value"])
+    assert.throws(() =>
+      unpack(
+        JSON.stringify({ ...graph, links: [{ ...option, [field]: "" }] }),
+        true,
+        english,
+      ),
+    );
   graph.links[0].from.id = crypto.randomUUID();
   assert.deepEqual(plan(graph.links).issues, []);
   assert.equal(plan(graph.links).added.length, 0);

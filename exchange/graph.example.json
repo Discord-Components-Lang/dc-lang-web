@@ -29,6 +29,21 @@
         "path": "Survey.dc",
         "declaration": "Start"
       }
+    },
+    {
+      "event": "select",
+      "custom_id": "route",
+      "value": "survey",
+      "from": {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "path": "Survey.dc",
+        "declaration": "Start"
+      },
+      "to": {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "path": "Survey.dc",
+        "declaration": "Form"
+      }
     }
   ]
 }

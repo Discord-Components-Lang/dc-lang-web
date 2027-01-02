@@ -157,7 +157,12 @@ export function eventFor(from, button) {
     ? { from, event: "submit" }
     : { from, event: "click", button };
 }
-export const matches = (a, b) => a.from === b.from && portKey(a) === portKey(b);
+export const matches = (a, b) =>
+  a.from === b.from &&
+  a.event === b.event &&
+  (a.event === "select"
+    ? a.custom_id === b.custom_id && a.value === b.value
+    : a.button === b.button);
 
 export function portKey(e) {
   return e.event === "submit"
@@ -178,14 +183,14 @@ export function portLabel(key) {
 }
 
 export function renderedControls(payload) {
-  const buttons = [];
+  const controls = [];
   function visit(x) {
     if (!x || typeof x !== "object") return;
-    if (x.type === 2 || x.type === 3) buttons.push(x);
+    if (x.type === 2 || x.type === 3) controls.push(x);
     for (const child of x.components ?? []) visit(child);
     visit(x.accessory);
     visit(x.component);
   }
   visit(payload.data ?? payload);
-  return buttons;
+  return controls;
 }

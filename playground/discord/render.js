@@ -500,6 +500,28 @@ export function drawPreview(
     const position = () => {
       if (!n.isConnected) return;
       const bounds = frame.getBoundingClientRect();
+      if (root.host.closest(".tile")) {
+        const scale = bounds.width / frame.offsetWidth;
+        const bottom = (r.bottom - bounds.top) / scale;
+        const top = (r.top - bounds.top) / scale;
+        const below = frame.clientHeight - bottom - 8;
+        const up = n.scrollHeight > below && top > below;
+        frame.style.position = "relative";
+        n.style.position = "absolute";
+        n.style.left =
+          Math.max(
+            0,
+            Math.min(
+              frame.clientWidth - n.offsetWidth,
+              (r.left - bounds.left) / scale,
+            ),
+          ) + "px";
+        n.style.maxHeight =
+          Math.max(40, Math.min(350, up ? top - 8 : below)) + "px";
+        n.style.top =
+          frame.scrollTop + (up ? top - n.offsetHeight - 4 : bottom + 4) + "px";
+        return;
+      }
       n.style.left =
         Math.max(
           bounds.left + 8,
@@ -721,21 +743,87 @@ export function drawPreview(
         n.append(
           el("div", "sub", translate("Sample data|Демонстрационные данные")),
         );
+      const connect = b.hasAttribute("data-connect");
+      const multi = c.type === 3 && c.max_values > 1 && !connect;
+      function choose(routes) {
+        const panel = menu(b, b.offsetWidth);
+        panel.append(
+          el(
+            "div",
+            "sub",
+            translate("Choose one destination|Выберите один переход"),
+          ),
+        );
+        for (const { option, target, go } of routes) {
+          const action = btn("", "", () => {
+            closeMenu(true);
+            go();
+          });
+          appendLabel(action, option);
+          const hint = el("div", "sub");
+          hint.textContent = option.value + " → " + target;
+          action.append(hint);
+          panel.append(action);
+        }
+        panel.querySelector("button").focus({ preventScroll: true });
+      }
+      function commit(items) {
+        closeMenu(true);
+        if (c.type === 3 && items.length)
+          b.dispatchEvent(
+            new CustomEvent("dc-select", {
+              bubbles: true,
+              detail: { select: c, options: items, choose },
+            }),
+          );
+      }
+      const confirm =
+        multi &&
+        btn(translate("Confirm|Подтвердить"), "chosen", () =>
+          commit([...selected]),
+        );
       for (const o of options) {
         const entry = btn("", selected.has(o) ? "chosen" : "", () => {
+          if (connect) return commit([o]);
           if (selected.has(o) && (c.min_values === 0 || c.max_values > 1))
             selected.delete(o);
           else if ((c.max_values ?? 1) === 1) {
             selected.clear();
             selected.add(o);
-            closeMenu();
           } else if (selected.size < c.max_values) selected.add(o);
           entry.classList.toggle("chosen", selected.has(o));
           draw();
+          if (confirm) confirm.disabled = !b.validate();
+          else if (c.type === 3 || (c.max_values ?? 1) === 1)
+            commit([...selected]);
         });
         appendLabel(entry, o);
+        if (connect) {
+          const hint = el("div", "sub");
+          hint.textContent = o.value + " ●";
+          entry.append(hint);
+        }
         if (o.description) entry.append(el("div", "sub", o.description));
         n.append(entry);
+      }
+      if (confirm) {
+        confirm.disabled = !b.validate();
+        n.append(confirm);
+      }
+      if (c.type === 3) {
+        n.onkeydown = (event) => {
+          if (!["ArrowUp", "ArrowDown"].includes(event.key)) return;
+          event.preventDefault();
+          event.stopPropagation();
+          const items = [...n.querySelectorAll("button:enabled")];
+          items[
+            (items.indexOf(event.target) +
+              (event.key === "ArrowUp" ? -1 : 1) +
+              items.length) %
+              items.length
+          ]?.focus();
+        };
+        n.querySelector("button")?.focus({ preventScroll: true });
       }
     };
     return b;

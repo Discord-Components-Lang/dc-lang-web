@@ -18,6 +18,18 @@ export async function testExchange(browser, url) {
   const [a, b] = Object.values(full.files);
   a.name = "Модалки/03";
   b.name = "Каталог/03";
+  b.source = b.source.replace(
+    /}\s*$/,
+    ' action_row { string_select("menu") { option("Renamed","one") } } }',
+  );
+  const { from, to } = full.links[1];
+  full.links[1] = {
+    from,
+    to,
+    event: "select",
+    custom_id: "menu",
+    value: "one",
+  };
   const id = crypto.randomUUID();
   const errors = [];
   const page = async (locale) => {
@@ -87,6 +99,10 @@ export async function testExchange(browser, url) {
     assert.deepEqual({ ...copy, id }, backup);
     assert(await dlg.evaluate((el) => el.scrollWidth <= el.clientWidth));
     const bad = structuredClone(graph);
+    bad.links[1].value = "missing";
+    await upload(bad);
+    assert.match(await dlg.innerText(), /Пункт отсутствует/);
+    bad.links[1].value = "one";
     bad.links[0].to.declaration = "Missing";
     await upload(bad);
     assert.match(await dlg.innerText(), /Не найдено/);
