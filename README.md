@@ -169,3 +169,11 @@ The v1 project and graph formats store a `select` event with the menu’s `custo
 In Space, choose **New link**, select the form’s Submit action and choose **← Back (to caller)**. Submitting closes the form and restores focus to the control that opened it. The screen keeps its preview data. Cancel and Escape close the form without submitting. A form opened directly has no caller.
 
 For a button or menu option, Back goes to the previous screen in the simulation. Switching projects clears the history. In project and graph JSON v1, use `"to": "back"` only as a destination. Refresh older tabs before editing or exchanging these links.
+
+### Multiple outcomes for one action
+
+On the canvas, open **Links → Edit → Outcomes**. Name the existing transition. Choose **Add outcome**, enter another name and select its target. The arrows reorder rows and **Delete** removes one row. Choose **Save** to apply the changes together. For a new action, select it in **Connect** mode and choose **Outcomes**.
+
+A single link runs immediately. For multiple outcomes, the preview lists names and targets. Click one or use Tab and Enter. Escape closes the list without navigating. Link search includes outcome names.
+
+In project and graph JSON v1 each alternative has an `outcome` with an `id` (stable project-wide UUID) and a `name` (nonempty and unique for the action). The `links` array determines the order. Merge appends new outcomes in input order and keeps existing positions. Use graph replacement to import a reorder. Refresh older tabs before editing, especially in guest mode.

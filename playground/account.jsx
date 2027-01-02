@@ -132,6 +132,7 @@ export function Account({ toggleLanguage, ...props }) {
                     ...item,
                     select_links: true,
                     back_links: true,
+                    outcome_links: true,
                   })),
                 },
                 Date.now() + 10000,

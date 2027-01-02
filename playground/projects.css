@@ -530,3 +530,52 @@ body #home {
   white-space: normal;
   overflow-wrap: anywhere;
 }
+.outcomes,
+.outcome-editor {
+  color: inherit;
+  background: var(--base);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.outcomes::backdrop,
+.outcome-editor::backdrop {
+  background: #0009;
+}
+.outcome-editor[open] {
+  display: flex;
+  flex-direction: column;
+  width: min(94vw, 700px);
+  max-height: 88dvh;
+  overflow-wrap: anywhere;
+}
+.outcome-editor section {
+  overflow: auto;
+}
+.outcome-editor article,
+.outcome-editor footer,
+.outcome-editor article div {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.outcome-editor article {
+  padding: 10px 4px;
+  border-top: 1px solid var(--line);
+}
+#space .outcome-editor :is(input, select) {
+  min-width: 0;
+  max-width: 100%;
+  flex: 1 1 165px;
+}
+.outcome-editor footer {
+  margin-top: 12px;
+  justify-content: flex-end;
+}
+.outcome-editor footer button:first-child {
+  margin-right: auto;
+}
+.outcome-editor footer button:last-child {
+  background: #505ad9;
+  color: white;
+}

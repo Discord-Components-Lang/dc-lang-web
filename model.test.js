@@ -764,3 +764,50 @@ test("layout respects obstacles, sizes, sources, cycles and disconnected cards",
   updated.settings[full.links[0].from].pinned = "yes";
   assert.throws(reopen);
 });
+test("outcomes distinguish intentional branches, preserve IDs and compare order per action", () => {
+  const doc = unpack(
+    readFileSync("exchange/project.example.json", "utf8"),
+    false,
+    english,
+  );
+  const [first, submit, option, retry] = doc.links;
+  const cards = [first.from, first.to].map((key, i) => ({
+    key,
+    name: key.split(":")[1],
+    kind: i ? "modal" : "message",
+    file: doc.files[key.split(":")[0]],
+  }));
+  const plan = (links) =>
+    planLinks({ ...doc, links }, null, cards, false, english);
+  assert.deepEqual(plan(doc.links).issues, []);
+  assert.equal(
+    compare(doc, { links: [submit, first, retry, option] }).added.length,
+    0,
+  );
+  const delta = compare(doc, { links: [retry, submit, option, first] });
+  assert.deepEqual(
+    delta.added.map((e) => e.position),
+    [1, 2],
+  );
+  assert.deepEqual(
+    delta.removed.map((e) => e.outcome.id),
+    [first.outcome.id, retry.outcome.id],
+  );
+  for (const other of [
+    { ...first, outcome: undefined },
+    { ...retry, outcome: { ...first.outcome, name: "Other" } },
+    { ...retry, outcome: { ...retry.outcome, name: first.outcome.name } },
+  ])
+    assert.match(plan([first, other]).issues.join(), /Duplicate/);
+  for (const outcome of [
+    { id: "bad", name: "A" },
+    { id: crypto.randomUUID(), name: " " },
+    {},
+  ]) {
+    const json = JSON.parse(
+      readFileSync("exchange/project.example.json", "utf8"),
+    );
+    json.links[0].outcome = outcome;
+    assert.throws(() => unpack(JSON.stringify(json), false, english));
+  }
+});

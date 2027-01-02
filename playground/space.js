@@ -1,3 +1,4 @@
+import { editOutcomes } from "./outcome-editor";
 import { BACK, backLabel } from "./back.js";
 import { organize } from "./organize";
 import { cardTitle } from "./names.js";
@@ -72,16 +73,27 @@ export function space(host, sim, t, open, catalog) {
     origin.onchange = () => {
       if (!start || !origin.value) return;
       const next = JSON.parse(origin.value);
-      if (doc.links.some((e) => matches(e, next))) return;
+      if (doc.links.some((e) => matches(e, next))) {
+        origin.value = "";
+        alert(
+          t(
+            "Action already linked. Edit its outcomes.|Действие уже связано. Измените его исходы.",
+          ),
+        );
+        return;
+      }
       if (
         (start.to !== BACK && !valid(cards.get(start.to))) ||
         (next.event === "submit" && cards.get(start.to)?.kind === "modal")
       )
         return;
-      doc.links = doc.links.filter(
-        (e) => !matches(e, start) && !matches(e, next),
-      );
-      doc.links.push({ ...next, to: start.to });
+      const index = doc.links.indexOf(start);
+      if (index < 0) return;
+      doc.links[index] = {
+        ...next,
+        to: start.to,
+        ...(start.outcome ? { outcome: start.outcome } : {}),
+      };
       changed(undefined, "link");
       begin();
     };
@@ -116,12 +128,39 @@ export function space(host, sim, t, open, catalog) {
       manager.undo.hidden = true;
       changed(undefined, "layout");
     }
+    const group = () => doc.links.filter((e) => matches(e, start));
+    function outcomes(target) {
+      const edges = group();
+      const event = portEvent(start.from, portKey(start));
+      editOutcomes(
+        host,
+        t,
+        add,
+        choose,
+        edges,
+        event,
+        (results) => {
+          // Replace only this action, keeping other actions in their existing order.
+          const first = edges.length
+            ? doc.links.indexOf(edges[0])
+            : doc.links.length;
+          doc.links = doc.links.filter((e) => !matches(e, event));
+          doc.links.splice(first, 0, ...results);
+          changed(undefined, "link");
+          begin();
+        },
+        target,
+      );
+    }
+    const variants = button("Outcomes|Исходы", () => outcomes());
     const remove = button("Unlink|Удалить связь", () => {
-      if (start) {
-        doc.links = doc.links.filter((e) => !matches(e, start));
+      const selected = start.to ? start : group()[0];
+      if (!start.to && group().length > 1) return outcomes();
+      if (selected) {
+        doc.links.splice(doc.links.indexOf(selected), 1);
         changed(undefined, "link");
-        begin();
       }
+      begin();
     });
     button("Cancel|Отмена", () => begin());
     host.onkeydown = (e) => {
@@ -137,10 +176,8 @@ export function space(host, sim, t, open, catalog) {
       );
     }
     function begin(event) {
-      start =
-        event && doc.links.some((e) => matches(e, event) && e.outcome)
-          ? undefined
-          : event;
+      start = event;
+      variants.hidden = !start;
       point = null;
       choose.replaceChildren(new Option(t("Target…|Цель…"), ""));
       for (const c of cards.values()) {
@@ -174,8 +211,12 @@ export function space(host, sim, t, open, catalog) {
     }
     function connect(c) {
       if (!start || (c !== BACK && !valid(c))) return;
-      doc.links = doc.links.filter((e) => !matches(e, start));
-      doc.links.push({ ...start, to: c === BACK ? BACK : c.key });
+      const to = c === BACK ? BACK : c.key;
+      const edges = group();
+      if (!start.to && edges.length > 1) return outcomes(to);
+      const selected = start.to ? start : edges[0];
+      if (selected) selected.to = to;
+      else doc.links.push({ ...start, to });
       changed(undefined, "link");
       begin();
     }

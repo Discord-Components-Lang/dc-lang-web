@@ -31,6 +31,12 @@ export async function testExchange(browser, url) {
     custom_id: "menu",
     value: "one",
   };
+  full.links[1].outcome = { id: crypto.randomUUID(), name: "Success" };
+  full.links[3] = {
+    ...full.links[1],
+    to: "back",
+    outcome: { id: crypto.randomUUID(), name: "Failure" },
+  };
   const id = crypto.randomUUID();
   const errors = [];
   const page = async (locale) => {
