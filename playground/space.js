@@ -1,6 +1,7 @@
 import { cardTitle } from "./names.js";
 import { files, current, changed } from "./files";
-import { matches, eventFor, reconcile } from "./cards";
+import { finder } from "./finder";
+import { renderedButtons, matches, eventFor, reconcile } from "./cards";
 import { createPreview } from "./preview";
 
 function add(parent, tag, text = "", click) {
@@ -41,18 +42,18 @@ export function space(host, sim, t, open, catalog) {
     });
     const cards = new Map();
     const button = (label, fn) => add(bar, "button", t(label), fn);
-    const search = add(bar, "input");
-    search.placeholder = t("Find a card|Найти карточку");
-    search.onkeydown = (e) => {
-      if (e.key === "Enter") {
-        const match = [...cards.values()].find((c) =>
-          c.title.textContent
-            .toLowerCase()
-            .includes(search.value.toLowerCase()),
-        );
-        if (match) focus(match.key);
-      }
-    };
+    const search = finder(
+      host,
+      cards,
+      doc,
+      t,
+      (key) => {
+        begin();
+        focus(key);
+      },
+      begin,
+    );
+    button("Find a card|Найти карточку", () => search.open(false));
     let start, drag, point;
     const choose = add(bar, "select");
     const origin = add(bar, "select");
@@ -81,11 +82,7 @@ export function space(host, sim, t, open, catalog) {
     button("−", () => zoom(0.8));
     button("+", () => zoom(1.25));
     button("←", () => sim.back.click());
-    const edges = add(bar, "select");
-    edges.onchange = () => {
-      const edge = doc.links[edges.value];
-      if (edge) begin(edge);
-    };
+    const edges = button("Links|Связи", () => search.open(true));
     const remove = button("Unlink|Удалить связь", () => {
       if (start) {
         doc.links = doc.links.filter((e) => !matches(e, start));
@@ -132,23 +129,7 @@ export function space(host, sim, t, open, catalog) {
           }
       }
       choose.hidden = remove.hidden = !start;
-      if (!start)
-        edges.replaceChildren(
-          new Option(t("Links|Связи") + " · " + doc.links.length, ""),
-          ...doc.links.map((e, i) => {
-            const a = cards.get(e.from),
-              b = cards.get(e.to);
-            return new Option(
-              (!a || !b || (a.ready && !a.ports.has(e.button)) ? "⚠ " : "") +
-                (a?.name || e.from.split(":")[1]) +
-                " · " +
-                (e.button ?? "submit") +
-                " → " +
-                (b?.name || e.to.split(":")[1]),
-              i,
-            );
-          }),
-        );
+      edges.textContent = t("Links|Связи") + " · " + doc.links.length;
       lines();
     }
     function connect(c) {
@@ -189,7 +170,10 @@ export function space(host, sim, t, open, catalog) {
     }
     const resize = new ResizeObserver(lines);
     resize.observe(viewport);
-    dispose = () => resize.disconnect();
+    dispose = () => {
+      resize.disconnect();
+      search.dispose();
+    };
     function paint() {
       world.style.transform = `translate(${v.x}px,${v.y}px) scale(${v.z})`;
       viewport.style.backgroundPosition = v.x + "px " + v.y + "px";
@@ -347,6 +331,7 @@ export function space(host, sim, t, open, catalog) {
     dispose = () => {
       resize.disconnect();
       observer.disconnect();
+      search.dispose();
       for (const c of cards.values()) c.preview.error("");
     };
     function pump() {
@@ -364,17 +349,29 @@ export function space(host, sim, t, open, catalog) {
     async function render(c) {
       const result = await sim.draw(c);
       if (token !== revision) return;
-      c.ready = true;
+      c.failed = !result.output || !!result.error;
+      c.actions = new Map();
+      search.refresh();
       c.ports.clear();
       if (!result.output && !result.partial) {
         c.preview.error(
           result.error || t("Preview unavailable|Превью недоступно"),
         );
-        if (!start) begin();
+        lines();
         return;
       }
       c.preview.catalog(catalog(), c.file.imported);
-      c.preview.render(JSON.parse(result.output || result.partial), t);
+      const payload = JSON.parse(result.output || result.partial);
+      for (const b of renderedButtons(payload)) {
+        if (!b.custom_id) continue;
+        const emoji = b.emoji;
+        const icon = emoji?.id
+          ? `<${emoji.animated ? "a" : ""}:${emoji.name}:${emoji.id}>`
+          : emoji?.name;
+        const label = b.label?.trim() || t("Unlabelled|Без подписи");
+        c.actions.set(b.custom_id, [icon, label].filter(Boolean).join(" "));
+      }
+      c.preview.render(payload, t);
       c.body.shadowRoot.addEventListener(
         "dc-cancel",
         (e) => {
@@ -412,7 +409,7 @@ export function space(host, sim, t, open, catalog) {
           };
         }
       }
-      if (!start && doc.links.length) begin();
+      lines();
     }
     for (const c of items) {
       c.node = add(world, "section");
@@ -446,7 +443,7 @@ export function space(host, sim, t, open, catalog) {
       add(c.title, "small", " " + c.file.name + ".dc · " + c.name);
       function updateTitle() {
         const manual = doc.settings[c.key]?.caption;
-        label.textContent = cardTitle(
+        label.textContent = c.caption = cardTitle(
           c.file.name,
           (typeof manual === "string" && manual.trim()) ||
             c.automatic ||
@@ -530,6 +527,7 @@ export function space(host, sim, t, open, catalog) {
         "p",
         t("Create a file in Editor|Создайте файл в редакторе"),
       );
+    search.refresh();
     if (modified) changed(undefined, "layout");
     paint();
     begin();

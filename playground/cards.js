@@ -145,3 +145,15 @@ export function eventFor(from, button) {
 }
 export const matches = (a, b) =>
   a.from === b.from && a.event === b.event && a.button === b.button;
+
+export function renderedButtons(payload) {
+  const buttons = [];
+  function visit(x) {
+    if (!x || typeof x !== "object") return;
+    if (x.type === 2) buttons.push(x);
+    for (const child of x.components ?? []) visit(child);
+    visit(x.accessory);
+  }
+  visit(payload.data ?? payload);
+  return buttons;
+}

@@ -468,6 +468,24 @@ try {
   assert.equal(projects.get(imported.id).document, null);
   await p.keyboard.press("Escape");
   console.log("Cloud copy and versioned undo OK");
+  await p.click("#brand");
+  await p
+    .locator("#library > div")
+    .filter({ hasText: "133 .dc" })
+    .locator("button")
+    .first()
+    .click();
+  await p.click("#board");
+  await p.getByText("Связи · 210").click();
+  await p.locator(".finder input").first().fill(full.links.at(-1).button);
+  await p.locator(".finder").getByText("1 / 210").waitFor();
+  await p
+    .locator(".finder article span")
+    .filter({ hasText: /Open 1/ })
+    .waitFor({ timeout: 30000 });
+  await p.keyboard.press("Escape");
+  await p.click("#play");
+  console.log("Cloud canvas search OK");
   assert.equal(projects.get(version.id).document.links.length, 210);
   assert([...projects.values()].some((x) => x.document?.links.length === 86));
   await p.evaluate(

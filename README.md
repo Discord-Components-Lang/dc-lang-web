@@ -93,6 +93,8 @@ Before creating a file, edit its path and card title. The suggested name comes f
 
 On the canvas, `03.json` containing `## Catalog` displays as “03 · Catalog” with the path and Imported declaration below. Use ✎ to edit the card title in the project. Clear it to restore the automatic title. The source, declaration and links stay intact.
 
+In Space, press Ctrl/Cmd+F to find cards by title, path or declaration. Filter by type or render errors. Use ↑/↓ to select, Enter to jump and Escape to close. **Links** searches both endpoints, action labels, emoji and custom IDs. Choose either card to focus it, **Copy ID** for the full ID or **Edit** to change the connection.
+
 Choose **Import JSON** on the start screen or in the file menu. Paste a Components V2 message or modal, or open a UTF-8 JSON file (up to 1 MiB). Inspect the generated source and download it or create a separate editable file. Invalid input leaves the current document intact. Conversion runs locally in the WASM worker. New imports open in the block editor. Custom component emoji load from the Discord CDN. External images in text and media remain blocked. Preview parameters remain a separate input.
 
 For editor exports with empty action sets, action_set_id becomes custom_id. Implement handlers in the bot. Nonempty actions cannot be imported.

@@ -1,3 +1,4 @@
+import { renderedButtons } from "./cards";
 import { commitImport, owner } from "./files";
 import { pack, unpack, maxBytes, planLinks } from "./exchange";
 import { limit, jsonbBytes, tooLarge } from "./size";
@@ -26,15 +27,8 @@ async function inspect(doc, refs, sim, t, dialog) {
     check();
     if (!origins.has(c.key)) continue;
     const r = await sim.draw(c, doc, sources);
-    const buttons = [];
-    function visit(x) {
-      if (!x || typeof x !== "object") return;
-      if (x.type === 2) buttons.push(x);
-      for (const child of x.components ?? []) visit(child);
-      visit(x.accessory);
-    }
     const payload = JSON.parse(r.output || r.partial || "{}");
-    visit(payload.data ?? payload);
+    const buttons = renderedButtons(payload);
     for (const id of origins.get(c.key)) {
       const matches = buttons.filter((b) => b.custom_id === id);
       if (matches.length !== 1 || matches[0].disabled)

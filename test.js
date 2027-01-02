@@ -1,3 +1,4 @@
+import { testFinder } from "./finder.test.js";
 import { testExchange } from "./exchange.test.js";
 import { testAutosave } from "./autosave.test.js";
 import { testProjects } from "./projects.test.js";
@@ -78,6 +79,7 @@ try {
   await testModules(browser, url);
   await testProjects(browser, url);
   await testExchange(browser, url);
+  await testFinder(browser, url);
   await testAutosave(browser);
   const context = await browser.newContext({
     locale: "en-US",
