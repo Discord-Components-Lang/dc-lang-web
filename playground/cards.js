@@ -87,18 +87,32 @@ export function wrapper({ root, file, name }, context) {
     " }"
   );
 }
+export function gridPosition(layout, i, count) {
+  const columns = Math.max(2, Math.ceil(Math.sqrt(count)));
+  let pos;
+  do {
+    pos = { x: (i % columns) * 580, y: Math.floor(i / columns) * 510 };
+    i++;
+  } while (Object.values(layout).some((p) => p.x === pos.x && p.y === pos.y));
+  return pos;
+}
+
+export function fingerprint({ file, root }) {
+  if (!root.last) return;
+  const text = root.name + file.source.slice(root.identifier.to, root.last.to);
+  let hash = 0;
+  for (let i = 0; i < text.length; i++)
+    hash = (Math.imul(hash, 31) + text.charCodeAt(i)) | 0;
+  return hash;
+}
+
 export function reconcile(doc, items) {
   const names = items.map((c) => c.key);
   const fingerprints = {};
   // Only carry edges across a rename when the declaration body still matches.
-  for (const { file, root, key } of items) {
-    if (!root.last) continue;
-    const text =
-      root.name + file.source.slice(root.identifier.to, root.last.to);
-    let hash = 0;
-    for (let i = 0; i < text.length; i++)
-      hash = (Math.imul(hash, 31) + text.charCodeAt(i)) | 0;
-    fingerprints[key] = hash;
+  for (const item of items) {
+    const hash = fingerprint(item);
+    if (hash !== undefined) fingerprints[item.key] = hash;
   }
   const previous = doc.names || [];
   for (const c of items) {

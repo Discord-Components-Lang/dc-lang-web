@@ -174,12 +174,19 @@ export function changed(p = current, operation = "project") {
 }
 // Imports have a review step. Commit one complete record only if that
 // exact revision is still current, including after a cross-tab update.
-export async function commitImport(account, p, expected, document) {
+export async function commitImport(
+  account,
+  p,
+  expected,
+  document,
+  { signal, operation = "restore" } = {},
+) {
   const session = epoch;
   const id = p?.id ?? uuid();
   const nextKey = key({ id, owner: p?.owner ?? account });
   return locked(nextKey, () => {
     if (
+      signal?.aborted ||
       session !== epoch ||
       account !== owner ||
       (p &&
@@ -195,7 +202,7 @@ export async function commitImport(account, p, expected, document) {
       ? { ...p, document }
       : { id, owner: account, version: 0, document };
     if (!document) next.deletedName = p.document.name;
-    mark(next, "restore");
+    mark(next, operation);
     const item = p ?? next;
     try {
       persist(item, next);

@@ -1251,3 +1251,51 @@ article summary {
   float: right;
   flex-wrap: wrap;
 }
+
+#import-dialog .batch-input {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 12px;
+  border: 1px dashed var(--line);
+  border-radius: 8px;
+  color: var(--muted);
+}
+.batch progress {
+  width: 100%;
+  margin-top: 12px;
+}
+.batch .summary,
+.batch .report {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.batch .report {
+  max-height: 34dvh;
+  overflow: auto;
+  margin: 10px 0;
+}
+#import-dialog .report label {
+  margin: 0;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+  color: inherit;
+}
+#import-dialog .report .problem {
+  color: var(--danger, #e56862);
+}
+.batch button {
+  margin: 4px 0;
+}
+#resume-batch {
+  position: fixed;
+  right: 12px;
+  bottom: 12px;
+  max-width: 90vw;
+  z-index: 100;
+  background: var(--base);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 12px;
+}

@@ -116,11 +116,31 @@ test("expired sessions keep the local operation for the same owner", async () =>
   });
   const p = store.make("pending");
   store.changed(p);
+  const { full } = largeProject();
+  const abort = new AbortController();
+  abort.abort();
+  assert.equal(
+    await store.commitImport("expired", p, p.mutation, full, {
+      signal: abort.signal,
+    }),
+    "stale",
+  );
+  assert.deepEqual(p.document.files, {});
+  assert.equal(await store.commitImport("expired", p, p.mutation, full), p);
   await store.sync();
   assert.match(store.status, /Sign in again/);
   assert(p.pending);
   store.account("", null);
   assert(!store.list().includes(p));
+  store.account("expired", async (actor, changes) =>
+    changes.map((c) => ({ ...c, version: c.version + 1 })),
+  );
+  await store.sync();
+  const resumed = store.list().find((x) => x.id === p.id);
+  assert.equal(resumed.version, 1);
+  assert.equal(Object.keys(resumed.document.files).length, 133);
+  assert(!resumed.pending);
+  store.account("", null);
 });
 
 import { largeProject } from "./project-fixture.js";

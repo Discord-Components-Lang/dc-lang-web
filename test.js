@@ -1,3 +1,4 @@
+import { testBatch } from "./batch.test.js";
 import { testLayout } from "./layout.test.js";
 import { testFinder } from "./finder.test.js";
 import { testExchange } from "./exchange.test.js";
@@ -77,6 +78,7 @@ try {
   console.log("Python benchmark link, SDKs, tables and charts OK");
   await testImport(browser, url);
   await testModalImport(browser, url);
+  await testBatch(browser, url);
   await testTitles(browser, url);
   await testModules(browser, url);
   await testProjects(browser, url);

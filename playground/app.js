@@ -84,6 +84,15 @@ const openImport = setupImport(
   },
   download,
   t,
+  () => {
+    save();
+    return !dirty;
+  },
+  () => {
+    fileUI(t, active);
+    updateCatalog();
+    if (!$("space").hidden) board.show();
+  },
 );
 const fileUI = mountFiles(
   $("start"),
@@ -276,7 +285,7 @@ function switchTo(p, skip = false) {
   preview.error("");
   source.text = "";
   $("target").replaceChildren();
-  $("import-dialog").close();
+  openImport.cancel();
   $("import-dialog").querySelector("textarea").value = "";
   $("import-dialog").querySelector("pre").textContent = "";
   store.select(p);

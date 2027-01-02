@@ -15,16 +15,24 @@ export function assistant(script, moduleFor, project) {
       const worker = new Worker(script);
       const finish = (value) => {
         clearTimeout(timer);
+        signal?.removeEventListener("abort", cancel);
         worker.terminate();
         resolve(value);
       };
       const timer = setTimeout(() => finish(null), 4000);
-      signal?.addEventListener("abort", () => finish(null), { once: true });
+      const cancel = () => finish(null);
+      signal?.addEventListener("abort", cancel, { once: true });
       worker.onmessage = (e) => finish(e.data);
       worker.onerror = () => finish(null);
       worker.postMessage({
         module,
-        request: { ...project(), source, feature, position, ...options },
+        request: {
+          ...(feature === "import" ? {} : project()),
+          source,
+          feature,
+          position,
+          ...options,
+        },
       });
     });
 }

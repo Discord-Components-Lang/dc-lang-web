@@ -113,7 +113,29 @@
         id="import-title"
         data-t="Import Discord JSON|Импорт Discord JSON"
       ></h2>
-      <input type="file" accept=".json,application/json" aria-label="JSON" />
+      <div class="batch-input">
+        <input
+          type="file"
+          multiple
+          accept=".json,application/json"
+          aria-label="JSON"
+        />
+        <button class="folder" data-t="Choose folder|Выбрать папку"></button>
+        <span
+          data-t="Drop JSON here or select multiple files (16 MiB total)|Перетащите JSON сюда или выберите несколько файлов (всего до 16 МиБ)"
+        ></span>
+      </div>
+      <section class="batch" hidden>
+        <progress></progress>
+        <div class="summary" role="status"></div>
+        <div class="report"></div>
+        <button
+          class="background"
+          data-t="Continue in background|Продолжить в фоне"
+        ></button>
+        <button class="retry" data-t="Retry errors|Повторить ошибки"></button>
+        <button class="apply ui-button" data-variant="default"></button>
+      </section>
       <label
         ><span
           data-t="Or paste a message or modal (UTF-8, ≤ 1 MiB)|Или вставьте сообщение или форму (UTF-8, до 1 МиБ)"
@@ -144,6 +166,7 @@
       </footer>
       <button class="cancel" data-t="Cancel|Отмена"></button>
     </dialog>
+    <button id="resume-batch" hidden></button>
     <div id="toast" aria-live="polite" hidden></div>
   </body>
 </html>

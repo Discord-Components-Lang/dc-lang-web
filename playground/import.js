@@ -1,7 +1,9 @@
 import { declarations } from "./cards";
 import { fileKey, validPath, leaf, stem, suggest, cardTitle } from "./names.js";
 
-export function setupImport(ask, names, create, download, t) {
+import { setupBatch } from "./batch";
+
+export function setupImport(ask, names, create, download, t, save, refresh) {
   const dialog = document.getElementById("import-dialog");
   const raw = dialog.querySelector("textarea");
   const file = dialog.querySelector("input[type=file]");
@@ -77,7 +79,12 @@ export function setupImport(ask, names, create, download, t) {
     caption.placeholder = automatic || "Imported";
     naming.hidden = false;
     validate();
-    warnings.textContent = (result.warnings || [])
+    warnings.textContent = formatWarnings(result.warnings);
+    preview.textContent = result.source;
+    actions.hidden = false;
+  }
+  function formatWarnings(items) {
+    return (items || [])
       .map(({ path, reason }) => {
         const message =
           reason === "Modal fields do not support disabled"
@@ -88,17 +95,27 @@ export function setupImport(ask, names, create, download, t) {
         return t("Ignored|Пропущено") + " " + path + " — " + message;
       })
       .join("\n");
-    preview.textContent = result.source;
-    actions.hidden = false;
   }
+  const batch = setupBatch({
+    dialog,
+    ask,
+    taken,
+    t,
+    save,
+    refresh,
+    formatWarnings,
+    reset,
+  });
   raw.oninput = () => {
     file.value = "";
     reset();
     timer = setTimeout(convert, 200, version);
   };
   file.onchange = async () => {
+    if (file.files.length > 1) return batch.start([...file.files]);
     const input = file.files[0];
     if (!input) return;
+    batch.cancel();
     reset();
     raw.value = path.value = caption.value = "";
     const id = version;
@@ -131,9 +148,18 @@ export function setupImport(ask, names, create, download, t) {
         "Cannot save the current file.|Не удалось сохранить текущий файл.",
       );
   };
-  dialog.onclose = () => {
+  function clear() {
+    batch.cancel();
     reset();
     raw.value = file.value = caption.value = path.value = "";
+  }
+  dialog.onclose = () => {
+    if (!batch.background() && !dialog.open) clear();
   };
-  return () => dialog.showModal();
+  const open = () => batch.open();
+  open.cancel = () => {
+    dialog.close();
+    clear();
+  };
+  return open;
 }

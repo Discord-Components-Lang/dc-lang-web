@@ -89,6 +89,10 @@ The browser saves your language, file, component and cursor. The logo opens the 
 
 ## Import Discord JSON
 
+For a batch, choose several JSON files, drop them into **Import JSON**, or choose a folder. If your browser cannot read folders, use the multiple-file picker. Folder import includes nested .json files. The browser supplies the order and relative paths. Review the proposed .dc names, numbered collisions and warnings. Uncheck files to skip them. **Retry errors** runs only failed conversions on the same inputs. Select the files again after fixing their contents.
+
+Up to three workers convert UTF-8 files (1 MiB each, 16 MiB total). **Continue in background** lets you edit while the batch runs. Return via the progress button. Escape cancels the review. Switching projects or reloading discards the batch. Confirm once to save all selected files together. The 4 MiB project check includes cloud metadata. Local space is an estimate based on 5 MiB of browser storage and two bytes per character. If storage refuses the write, the batch stays open.
+
 Paste the modal object itself or a response of the form `{"type":9,"data":{…}}`. The importer lists the path of each ignored boolean `disabled` on a modal label’s child. Message buttons keep this flag. Correct unknown component types and missing required fields in the JSON before creating a file.
 
 Before creating a file, edit its path and card title. The suggested name comes from the JSON filename, then the modal title or first meaningful text line without formatting, then Imported. Collisions get a unique suffix. Use a relative path such as `Shop/03.dc`. An individual download saves just `03.dc`.

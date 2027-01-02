@@ -1,3 +1,4 @@
+import { batchReview } from "./batch.test.js";
 import { readFileSync } from "node:fs";
 import { largeProject } from "./project-fixture.js";
 import { chromium } from "playwright";
@@ -33,6 +34,7 @@ try {
     .map((x) => Buffer.from(JSON.stringify(x)).toString("base64url"))
     .join(".");
   const projects = new Map();
+  let writes = 0;
   let guildReads = 0;
   let reads = 0;
   let catalogAttempts = 0;
@@ -80,6 +82,7 @@ try {
     if (path === "/rest/v1/rpc/dc_projects") {
       const { actor, changes } = req.postDataJSON();
       assert.equal(actor, user.id);
+      if (changes.length) writes++;
       for (const c of changes) {
         assert(!JSON.stringify(c).includes(jwt));
         if (c.version === (projects.get(c.id)?.version || 0))
@@ -522,7 +525,10 @@ try {
   await p.click("#file");
   await p.click(".import-json:visible");
   await p.fill("#import-dialog textarea", JSON.stringify({ type: 9, data }));
-  await p.locator(".import-warnings").getByText(/disabled/).waitFor();
+  await p
+    .locator(".import-warnings")
+    .getByText(/disabled/)
+    .waitFor();
   await p.click("#import-dialog .create");
   await p
     .locator("#preview")
@@ -540,6 +546,32 @@ try {
     ),
   );
   console.log("Normalized modal saved to cloud alongside 210 links OK");
+  const before = projects.get(version.id).version;
+  const previousWrites = writes;
+  await p.click("#file");
+  await p.click(".import-json:visible");
+  const batch = await batchReview(p);
+  assert.equal(writes, previousWrites);
+  await batch.locator(".apply").click();
+  await batch.waitFor({state:"hidden"});
+  await p.locator("#sync").getByText("Synced").waitFor();
+  const after = projects.get(version.id);
+  assert.equal(after.version, before + 1);
+  assert.equal(writes, previousWrites + 1);
+  assert.equal(
+    Object.keys(after.document.files).length,
+    Object.keys(saved.files).length + 133,
+  );
+  assert.deepEqual(after.document.links, saved.links);
+  assert.equal(
+    await p
+      .locator("#preview")
+      .getByText("Your feedback", { exact: false })
+      .first()
+      .isVisible(),
+    true,
+  );
+  console.log("133 imports, 2 errors, one RPC and one cloud revision OK");
   await p.click(".account-trigger");
   await p.getByText("Sign out", { exact: true }).click();
   await p.getByText("Sign in to send").waitFor();

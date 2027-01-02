@@ -2,7 +2,13 @@ import { organize } from "./organize";
 import { cardTitle } from "./names.js";
 import { files, current, changed } from "./files";
 import { finder } from "./finder";
-import { renderedButtons, matches, eventFor, reconcile } from "./cards";
+import {
+  renderedButtons,
+  matches,
+  eventFor,
+  gridPosition,
+  reconcile,
+} from "./cards";
 import { createPreview } from "./preview";
 
 function add(parent, tag, text = "", click) {
@@ -464,16 +470,7 @@ export function space(host, sim, t, open, catalog) {
       c.node.dataset.discordTheme =
         document.querySelector("#discord").dataset.discordTheme;
       if (!doc.layout[c.key]) {
-        let i = cards.size;
-        const columns = Math.max(2, Math.ceil(Math.sqrt(items.length)));
-        let pos;
-        do {
-          pos = { x: (i % columns) * 580, y: Math.floor(i / columns) * 510 };
-          i++;
-        } while (
-          Object.values(doc.layout).some((p) => p.x === pos.x && p.y === pos.y)
-        );
-        doc.layout[c.key] = pos;
+        doc.layout[c.key] = gridPosition(doc.layout, cards.size, items.length);
         modified = true;
       }
       c.pos = doc.layout[c.key];
