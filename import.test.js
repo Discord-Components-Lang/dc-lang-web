@@ -288,3 +288,56 @@ export async function testTitles(browser, url) {
     await page.close();
   }
 }
+
+export async function testModalImport(browser, url) {
+  const page = await browser.newPage({ locale: "en-US", colorScheme: "dark" });
+  page.setDefaultTimeout(15000);
+  try {
+    await page.goto(url, { waitUntil: "networkidle" });
+    const dialog = page.locator("#import-dialog");
+    const raw = dialog.locator("textarea");
+    const warnings = dialog.locator(".import-warnings");
+    const data = JSON.parse(
+      readFileSync("examples/expected/Feedback.json", "utf8"),
+    );
+    const expected = readFileSync(
+      "../dc-lang-rust/tests/import/Feedback.dc",
+      "utf8",
+    );
+    data.components[0].component.disabled = false;
+    for (const ru of [false, true]) {
+      if (ru) {
+        await page.click("#theme");
+        await page
+          .getByRole("menuitemradio", { name: "Light", exact: true })
+          .click();
+        await page.setViewportSize({ width: 375, height: 720 });
+        await page.click(".account-trigger");
+        await page.click("#lang");
+        await page.click("#file");
+      }
+      await page.locator(".import-json:visible").first().press("Enter");
+      const payload = ru ? data : { type: 9, data };
+      await raw.fill(JSON.stringify(payload));
+      await warnings.getByText(ru ? /Поля формы/ : /Modal fields/).waitFor();
+      assert(
+        (await warnings.textContent()).includes(
+          (ru ? "$" : "$.data") + ".components[0].component.disabled",
+        ),
+      );
+      assert.equal(await dialog.locator("pre").textContent(), expected);
+      assert(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth));
+      await raw.fill(JSON.stringify({ type: 9, data: { title: "Bad" } }));
+      await dialog.getByText(/\$\.data\.custom_id/).waitFor();
+      assert.equal(await warnings.textContent(), "");
+      assert.equal(await dialog.locator(".create").isVisible(), false);
+      await raw.fill(JSON.stringify(payload));
+      await dialog.locator(".create").waitFor();
+      if (ru) await page.keyboard.press("Escape");
+      else await dialog.locator(".create").press("Enter");
+      await dialog.waitFor({ state: "hidden" });
+    }
+  } finally {
+    await page.close();
+  }
+}

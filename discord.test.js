@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { largeProject } from "./project-fixture.js";
 import { chromium } from "playwright";
 import { strict as assert } from "node:assert";
@@ -514,6 +515,31 @@ try {
   );
   await p.setViewportSize({ width: 1280, height: 800 });
   await p.reload({ waitUntil: "networkidle" });
+  const data = JSON.parse(
+    readFileSync("examples/expected/Feedback.json", "utf8"),
+  );
+  data.components[0].component.disabled = true;
+  await p.click("#file");
+  await p.click(".import-json:visible");
+  await p.fill("#import-dialog textarea", JSON.stringify({ type: 9, data }));
+  await p.locator(".import-warnings").getByText(/disabled/).waitFor();
+  await p.click("#import-dialog .create");
+  await p
+    .locator("#preview")
+    .getByText("Your feedback", { exact: false })
+    .first()
+    .waitFor();
+  await p.locator("#sync").getByText("Synced").waitFor();
+  const saved = projects.get(version.id).document;
+  assert.equal(saved.links.length, 210);
+  assert(
+    Object.values(saved.files).some(
+      (file) =>
+        file.source.includes('custom_id="feedback"') &&
+        !file.source.includes("disabled"),
+    ),
+  );
+  console.log("Normalized modal saved to cloud alongside 210 links OK");
   await p.click(".account-trigger");
   await p.getByText("Sign out", { exact: true }).click();
   await p.getByText("Sign in to send").waitFor();

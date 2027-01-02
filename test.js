@@ -4,7 +4,7 @@ import { testExchange } from "./exchange.test.js";
 import { testAutosave } from "./autosave.test.js";
 import { testProjects } from "./projects.test.js";
 import { testModules } from "./modules.test.js";
-import { testImport, testTitles } from "./import.test.js";
+import { testImport, testModalImport, testTitles } from "./import.test.js";
 import { chromium } from "playwright";
 import { createServer } from "node:http";
 import { readFileSync, writeFileSync } from "node:fs";
@@ -76,6 +76,7 @@ try {
   await benchmark.close();
   console.log("Python benchmark link, SDKs, tables and charts OK");
   await testImport(browser, url);
+  await testModalImport(browser, url);
   await testTitles(browser, url);
   await testModules(browser, url);
   await testProjects(browser, url);

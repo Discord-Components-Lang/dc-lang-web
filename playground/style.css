@@ -1232,6 +1232,15 @@ article summary {
 #import-dialog pre:empty {
   display: none;
 }
+#import-dialog .import-warnings {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+#import-dialog .import-warnings:not(:empty) {
+  padding: 8px 12px;
+  border-inline-start: 3px solid #d99025;
+  margin-block: 10px;
+}
 #import-dialog [role="alert"] {
   color: #ff9797;
   overflow-wrap: anywhere;

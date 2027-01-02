@@ -16,7 +16,11 @@ onmessage = async ({ data }) => {
         decoder.decode(new Uint8Array(memory.buffer, output(), len)),
       );
     }
-    const result = call(data.request);
+    const { feature, source, normalize } = data.request;
+    // Discord payloads are standalone. Keep project files out of the WASM input.
+    const result = call(
+      feature === "import" ? { feature, source, normalize } : data.request,
+    );
     if (!data.request.feature && (result.error || result.names?.length > 1)) {
       try {
         recoverPreview(data.request, result, call);

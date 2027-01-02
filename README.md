@@ -89,6 +89,8 @@ The browser saves your language, file, component and cursor. The logo opens the 
 
 ## Import Discord JSON
 
+Paste the modal object itself or a response of the form `{"type":9,"data":{…}}`. The importer lists the path of each ignored boolean `disabled` on a modal label’s child. Message buttons keep this flag. Correct unknown component types and missing required fields in the JSON before creating a file.
+
 Before creating a file, edit its path and card title. The suggested name comes from the JSON filename, then the modal title or first meaningful text line without formatting, then Imported. Collisions get a unique suffix. Use a relative path such as `Shop/03.dc`. An individual download saves just `03.dc`.
 
 On the canvas, `03.json` containing `## Catalog` displays as “03 · Catalog” with the path and Imported declaration below. Use ✎ to edit the card title in the project. Clear it to restore the automatic title. The source, declaration and links stay intact.

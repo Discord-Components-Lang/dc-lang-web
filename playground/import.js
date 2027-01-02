@@ -6,6 +6,7 @@ export function setupImport(ask, names, create, download, t) {
   const raw = dialog.querySelector("textarea");
   const file = dialog.querySelector("input[type=file]");
   const preview = dialog.querySelector("pre");
+  const warnings = dialog.querySelector(".import-warnings");
   const error = dialog.querySelector("[role=alert]");
   const actions = dialog.querySelector("footer");
   const naming = dialog.querySelector(".naming");
@@ -35,7 +36,7 @@ export function setupImport(ask, names, create, download, t) {
     clearTimeout(timer);
     controller?.abort();
     naming.hidden = actions.hidden = true;
-    preview.textContent = error.textContent = "";
+    warnings.textContent = preview.textContent = error.textContent = "";
   }
   async function convert(id) {
     if (!raw.value.trim()) return;
@@ -44,7 +45,13 @@ export function setupImport(ask, names, create, download, t) {
       return;
     }
     controller = new AbortController();
-    const result = await ask(raw.value, "import", undefined, controller.signal);
+    const result = await ask(
+      raw.value,
+      "import",
+      undefined,
+      controller.signal,
+      { normalize: true },
+    );
     if (id !== version) return;
     if (!result?.source) {
       error.textContent =
@@ -70,6 +77,17 @@ export function setupImport(ask, names, create, download, t) {
     caption.placeholder = automatic || "Imported";
     naming.hidden = false;
     validate();
+    warnings.textContent = (result.warnings || [])
+      .map(({ path, reason }) => {
+        const message =
+          reason === "Modal fields do not support disabled"
+            ? t(
+                "Modal fields do not support disabled|Поля формы не поддерживают disabled",
+              )
+            : reason;
+        return t("Ignored|Пропущено") + " " + path + " — " + message;
+      })
+      .join("\n");
     preview.textContent = result.source;
     actions.hidden = false;
   }
