@@ -689,6 +689,7 @@ export function drawPreview(
     b.validate = () =>
       b.disabled ||
       selected.size >= (c.required === false ? 0 : (c.min_values ?? 1));
+    if (c.type === 3 && c.custom_id) b.dataset.select = c.custom_id;
     b.disabled = !!c.disabled;
     const draw = () => {
       b.replaceChildren();

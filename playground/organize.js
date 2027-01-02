@@ -1,3 +1,4 @@
+import { portLabel } from "./cards";
 import { arrange } from "./layout";
 
 export function organize({
@@ -134,7 +135,7 @@ export function organize({
         const label =
           id === undefined
             ? t("Submit|Отправка")
-            : c.actions.get(id) + " · " + id;
+            : c.actions.get(id) + " · " + portLabel(id);
         add(list, "button", c.title.textContent + " → " + label, () => {
           open("Choose target|Выберите цель");
           begin(c, id);

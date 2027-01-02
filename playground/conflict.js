@@ -204,7 +204,9 @@ export function review(p, t, download) {
             " " +
             endpoint(doc, e.from) +
             " · " +
-            (e.button ?? e.event) +
+            (e.event === "select"
+              ? e.custom_id + " · " + e.value
+              : (e.button ?? e.event)) +
             " → " +
             endpoint(doc, e.to),
         ).dataset.sign = sign;

@@ -1,3 +1,4 @@
+import { portKey, portLabel } from "./cards";
 const fold = (s) => s.normalize().toLowerCase();
 
 export function finder(host, cards, doc, t, jump, edit) {
@@ -58,8 +59,12 @@ export function finder(host, cards, doc, t, jump, edit) {
     if (edge.event === "submit") return t("Submit|Отправка");
     if (c && !c.actions) return t("Loading…|Загрузка…");
     return (
-      c?.actions.get(edge.button) ||
-      (c?.failed ? failure : t("Missing button|Нет кнопки"))
+      c?.actions.get(portKey(edge)) ||
+      (c?.failed
+        ? failure
+        : edge.event === "select"
+          ? t("Missing option|Нет пункта")
+          : t("Missing button|Нет кнопки"))
     );
   }
   const rows = new Map();
@@ -107,9 +112,9 @@ export function finder(host, cards, doc, t, jump, edit) {
         if (
           !matches(a, query.value) &&
           !matches(b, query.value) &&
-          !fold(label + " " + (item.button ?? "")).includes(
-            fold(query.value.trim()),
-          )
+          !fold(
+            label + " " + (portKey(item) ? portLabel(portKey(item)) : ""),
+          ).includes(fold(query.value.trim()))
         )
           continue;
       } else {
@@ -140,13 +145,13 @@ export function finder(host, cards, doc, t, jump, edit) {
           add(row, "span");
           row.targetDetail = endpoint(b);
           const foot = add(row, "footer");
-          if (item.button) {
-            const id = add(foot, "code", item.button);
-            id.title = item.button;
+          if (item.button || item.custom_id) {
+            const id = add(foot, "code", portLabel(portKey(item)));
+            id.title = item.button ?? item.custom_id;
             add(foot, "button", t("Copy ID|Копировать ID"), async (e) => {
               const button = e.currentTarget;
               try {
-                await navigator.clipboard.writeText(item.button);
+                await navigator.clipboard.writeText(id.title);
                 button.textContent = t("Copied|Скопировано");
               } catch {
                 window.getSelection().selectAllChildren(id);
@@ -163,7 +168,7 @@ export function finder(host, cards, doc, t, jump, edit) {
       // Keep focused buttons and clipboard feedback intact during background renders.
       if (links) {
         const src = cards.get(item.from);
-        const invalid = !src || (src.actions && !src.ports.has(item.button));
+        const invalid = !src || (src.actions && !src.ports.has(portKey(item)));
         row.querySelector("span").textContent =
           "→ " + (invalid ? "⚠ " : "") + label + " →";
         row.targetDetail.textContent = b.detail;

@@ -1,4 +1,4 @@
-import { renderedButtons } from "./cards";
+import { renderedControls } from "./cards";
 import { commitImport, owner } from "./files";
 import { pack, unpack, maxBytes, planLinks } from "./exchange";
 import { limit, jsonbBytes, tooLarge } from "./size";
@@ -19,27 +19,48 @@ async function inspect(doc, refs, sim, t, dialog) {
   const result = planLinks(doc, refs, cards, false, t);
   const origins = new Map();
   for (const e of result.links)
-    if (e.event === "click") {
+    if (e.event !== "submit") {
       if (!origins.has(e.from)) origins.set(e.from, []);
-      origins.get(e.from).push(e.button);
+      origins.get(e.from).push(e);
     }
   for (const c of cards) {
     check();
     if (!origins.has(c.key)) continue;
     const r = await sim.draw(c, doc, sources);
     const payload = JSON.parse(r.output || r.partial || "{}");
-    const buttons = renderedButtons(payload);
-    for (const id of origins.get(c.key)) {
-      const matches = buttons.filter((b) => b.custom_id === id);
+    const buttons = renderedControls(payload);
+    for (const edge of origins.get(c.key)) {
+      const select = edge.event === "select";
+      const id = select ? edge.custom_id : edge.button;
+      const matches = buttons.filter(
+        (b) => b.type === (select ? 3 : 2) && b.custom_id === id,
+      );
+      if (
+        select &&
+        matches.length === 1 &&
+        !matches[0].disabled &&
+        matches[0].options?.filter((o) => o.value === edge.value).length !== 1
+      )
+        matches.length = 0;
       if (matches.length !== 1 || matches[0].disabled)
         result.issues.push(
-          t(
-            "Missing, disabled or ambiguous button|Кнопка отсутствует, недоступна или неоднозначна",
-          ) +
-            " · " +
-            c.file.name +
-            ".dc · " +
-            id,
+          select
+            ? t(
+                "Missing, disabled or ambiguous option|Пункт отсутствует, недоступен или неоднозначен",
+              ) +
+                " · " +
+                c.file.name +
+                " · " +
+                id +
+                " · " +
+                edge.value
+            : t(
+                "Missing, disabled or ambiguous button|Кнопка отсутствует, недоступна или неоднозначна",
+              ) +
+                " · " +
+                c.file.name +
+                ".dc · " +
+                id,
         );
     }
   }
@@ -220,7 +241,13 @@ export function transfer(p, t, download, sim, exportOnly = false) {
           return (doc.files[id]?.name ?? id) + ".dc · " + n;
         };
         const line = (e) =>
-          name(e.from) + " · " + (e.button ?? "submit") + " → " + name(e.to);
+          name(e.from) +
+          " · " +
+          (e.event === "select"
+            ? e.custom_id + " · " + e.value
+            : (e.button ?? "submit")) +
+          " → " +
+          name(e.to);
         add(
           delta,
           "pre",

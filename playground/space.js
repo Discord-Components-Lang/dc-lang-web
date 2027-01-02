@@ -3,7 +3,10 @@ import { cardTitle } from "./names.js";
 import { files, current, changed } from "./files";
 import { finder } from "./finder";
 import {
-  renderedButtons,
+  renderedControls,
+  portEvent,
+  portKey,
+  portLabel,
   matches,
   eventFor,
   gridPosition,
@@ -104,7 +107,7 @@ export function space(host, sim, t, open, catalog) {
       track,
       valid,
       connect,
-      begin: (c, id) => begin(c ? eventFor(c.key, id) : undefined),
+      begin: (c, id) => begin(c ? portEvent(c.key, id) : undefined),
       save: saveLayout,
     });
     function saveLayout() {
@@ -150,8 +153,10 @@ export function space(host, sim, t, open, catalog) {
               continue;
             origin.add(
               new Option(
-                c.title.textContent + " · " + (id ?? t("Submit|Отправка")),
-                JSON.stringify(eventFor(c.key, id)),
+                c.title.textContent +
+                  " · " +
+                  (id === undefined ? t("Submit|Отправка") : portLabel(id)),
+                JSON.stringify(portEvent(c.key, id)),
               ),
             );
           }
@@ -175,7 +180,7 @@ export function space(host, sim, t, open, catalog) {
         const a = cards.get(edge.from);
         if (!a || !target) return;
         const b = (
-          a.node.hidden ? a.group.node : a.ports.get(edge.button) || a.title
+          a.node.hidden ? a.group.node : a.ports.get(portKey(edge)) || a.title
         ).getBoundingClientRect();
         const x = b.right - base.left,
           y = b.top + b.height / 2 - base.top;
@@ -414,16 +419,44 @@ export function space(host, sim, t, open, catalog) {
       }
       c.preview.catalog(catalog(), c.file.imported);
       const payload = JSON.parse(result.output || result.partial);
-      for (const b of renderedButtons(payload)) {
-        if (!b.custom_id) continue;
-        const emoji = b.emoji;
-        const icon = emoji?.id
-          ? `<${emoji.animated ? "a" : ""}:${emoji.name}:${emoji.id}>`
-          : emoji?.name;
-        const label = b.label?.trim() || t("Unlabelled|Без подписи");
-        c.actions.set(b.custom_id, [icon, label].filter(Boolean).join(" "));
-      }
+      const controls = renderedControls(payload);
       c.preview.render(payload, t);
+      for (const control of controls) {
+        if (!control.custom_id) continue;
+        const select = control.type === 3;
+        const node =
+          select &&
+          [...c.body.shadowRoot.querySelectorAll("[data-select]")].find(
+            (n) => n.dataset.select === control.custom_id,
+          );
+        for (const b of select ? control.options || [] : [control]) {
+          const key = portKey(
+            select
+              ? {
+                  event: "select",
+                  custom_id: control.custom_id,
+                  value: b.value,
+                }
+              : eventFor(c.key, control.custom_id),
+          );
+          if (
+            false && // Enable option binding after the database upgrade.
+            node &&
+            !node.disabled &&
+            controls.filter(
+              (x) => x.type === 3 && x.custom_id === control.custom_id,
+            ).length === 1 &&
+            control.options.filter((x) => x.value === b.value).length === 1
+          )
+            c.ports.set(key, node);
+          const emoji = b.emoji;
+          const icon = emoji?.id
+            ? `<${emoji.animated ? "a" : ""}:${emoji.name}:${emoji.id}>`
+            : emoji?.name;
+          const label = b.label?.trim() || t("Unlabelled|Без подписи");
+          c.actions.set(key, [icon, label].filter(Boolean).join(" "));
+        }
+      }
       c.body.shadowRoot.addEventListener(
         "dc-cancel",
         (e) => {
@@ -444,7 +477,7 @@ export function space(host, sim, t, open, catalog) {
           continue;
         }
         if (b.disabled) continue;
-        c.ports.set(id, b);
+        c.ports.set(portKey(eventFor(c.key, id)), b);
         if (linking) {
           const event = eventFor(c.key, id);
           b.append(" ●");

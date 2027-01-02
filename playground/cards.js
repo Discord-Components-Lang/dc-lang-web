@@ -157,16 +157,34 @@ export function eventFor(from, button) {
     ? { from, event: "submit" }
     : { from, event: "click", button };
 }
-export const matches = (a, b) =>
-  a.from === b.from && a.event === b.event && a.button === b.button;
+export const matches = (a, b) => a.from === b.from && portKey(a) === portKey(b);
 
-export function renderedButtons(payload) {
+export function portKey(e) {
+  return e.event === "submit"
+    ? undefined
+    : JSON.stringify(
+        e.event === "select" ? [e.custom_id, e.value] : [e.button],
+      );
+}
+export function portEvent(from, key) {
+  if (key === undefined) return eventFor(from);
+  const [custom_id, value] = JSON.parse(key);
+  return value === undefined
+    ? eventFor(from, custom_id)
+    : { from, event: "select", custom_id, value };
+}
+export function portLabel(key) {
+  return JSON.parse(key).join(" · ");
+}
+
+export function renderedControls(payload) {
   const buttons = [];
   function visit(x) {
     if (!x || typeof x !== "object") return;
-    if (x.type === 2) buttons.push(x);
+    if (x.type === 2 || x.type === 3) buttons.push(x);
     for (const child of x.components ?? []) visit(child);
     visit(x.accessory);
+    visit(x.component);
   }
   visit(payload.data ?? payload);
   return buttons;

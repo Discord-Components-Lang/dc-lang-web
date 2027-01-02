@@ -12,10 +12,18 @@ export function pack({ id, document: d }, onlyGraph = false) {
     const [id, declaration] = key.split(":");
     return { id, path: (d.files[id]?.name ?? id) + ".dc", declaration };
   };
-  const links = d.links.map(({ from, event, button, to }) =>
-    onlyGraph
-      ? { from: ref(from), event, custom_id: button, to: ref(to) }
-      : { from, event, button, to },
+  const links = d.links.map(({ from, event, button, custom_id, value, to }) =>
+    event === "select"
+      ? {
+          from: onlyGraph ? ref(from) : from,
+          event,
+          custom_id,
+          value,
+          to: onlyGraph ? ref(to) : to,
+        }
+      : onlyGraph
+        ? { from: ref(from), event, custom_id: button, to: ref(to) }
+        : { from, event, button, to },
   );
   if (onlyGraph) return { format: "dc-graph", version: 1, name: d.name, links };
   return {
@@ -122,7 +130,8 @@ export function unpack(text, onlyGraph, t) {
   }
   return data;
 }
-const slot = (e) => JSON.stringify([e.from, e.event, e.button]);
+const slot = (e) =>
+  JSON.stringify([e.from, e.event, e.button, e.custom_id, e.value]);
 export function planLinks(doc, refs, cards, merge, t) {
   const ids = new Map(),
     paths = new Map(),
@@ -168,6 +177,8 @@ export function planLinks(doc, refs, cards, merge, t) {
       to = lookup(edge.to);
     if (!from || !to) continue;
     const e = { from: from.key, event: edge.event, to: to.key };
+    if (e.event === "select")
+      Object.assign(e, { custom_id: edge.custom_id, value: edge.value });
     if (e.event === "click") e.button = refs ? edge.custom_id : edge.button;
     if (e.event === "submit" && (from.kind !== "modal" || to.kind === "modal"))
       issues.push(t("Invalid submit|Неверная отправка формы") + " · " + e.from);
