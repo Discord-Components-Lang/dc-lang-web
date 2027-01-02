@@ -1,3 +1,4 @@
+import { BACK, backLabel } from "./back.js";
 import { portLabel } from "./cards";
 import { arrange } from "./layout";
 
@@ -22,7 +23,10 @@ export function organize({
   panel.className = "organize";
   const controls = add(panel, "div");
   const heading = add(controls, "strong");
-  const close = add(controls, "button", "×", () => panel.close());
+  const close = add(controls, "button", "×", () => {
+    begin();
+    panel.close();
+  });
   close.ariaLabel = t("Close|Закрыть");
   const filter = add(panel, "input");
   filter.placeholder = filter.ariaLabel = t(
@@ -139,6 +143,10 @@ export function organize({
         add(list, "button", c.title.textContent + " → " + label, () => {
           open("Choose target|Выберите цель");
           begin(c, id);
+          add(list, "button", t(backLabel), () => {
+            connect(BACK);
+            panel.close();
+          });
           for (const target of cards.values())
             if (valid(target))
               add(list, "button", target.title.textContent, () => {
@@ -151,7 +159,8 @@ export function organize({
       add(list, "p", t("No available actions|Нет доступных действий"));
   });
   action.disabled = true;
-  panel.onclose = () => begin();
+  // A queued close event can arrive after the next link has started.
+  panel.oncancel = () => begin();
   const layout = add(
     bar,
     "button",

@@ -82,6 +82,7 @@ try {
     if (path === "/rest/v1/rpc/dc_projects") {
       const { actor, changes } = req.postDataJSON();
       assert.equal(actor, user.id);
+      assert(changes.every((x) => x.back_links === true));
       if (changes.length) writes++;
       for (const c of changes) {
         assert(!JSON.stringify(c).includes(jwt));
@@ -409,6 +410,7 @@ try {
     "Account copy, offline edit, cloud conflict, retry and reload OK",
   );
   const { full, small } = largeProject();
+  full.links[0].to = "back";
   const version = {
     id: crypto.randomUUID(),
     version: 2,
@@ -464,6 +466,7 @@ try {
     (x) => x.document?.name === "Survey",
   );
   assert.equal(imported.document.links.length, 3);
+  assert.equal(imported.document.links[1].to, "back");
   assert.equal(imported.document.links[2].value, "survey");
   assert.equal(Object.values(imported.document.settings)[0].caption, "Welcome");
   assert.equal(
@@ -494,6 +497,14 @@ try {
     .filter({ hasText: /Open 1/ })
     .waitFor({ timeout: 30000 });
   await p.keyboard.press("Escape");
+  const caller = p
+    .locator('.tile [data-action="' + full.links[2].button + '"]')
+    .first();
+  await caller.press("Enter");
+  await p.fill("#simulation input[type=text]", "Test");
+  await p.locator("#simulation .primary").press("Enter");
+  await p.locator("#simulation").waitFor({ state: "hidden" });
+  assert(await caller.evaluate((el) => el.matches(":focus")));
   await p.getByText("Раскладка и зоны", { exact: true }).click();
   const panel = p.locator(".organize");
   await panel.getByRole("checkbox").first().check();

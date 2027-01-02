@@ -31,8 +31,15 @@
                 "minLength": 1
               },
               "to": {
-                "type": "string",
-                "pattern": "^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}:[A-Za-z_][A-Za-z_0-9]*$"
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}:[A-Za-z_][A-Za-z_0-9]*$"
+                  },
+                  {
+                    "const": "back"
+                  }
+                ]
               }
             },
             "required": ["from", "event", "button", "to"],
@@ -49,8 +56,15 @@
                 "const": "submit"
               },
               "to": {
-                "type": "string",
-                "pattern": "^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}:[A-Za-z_][A-Za-z_0-9]*$"
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}:[A-Za-z_][A-Za-z_0-9]*$"
+                  },
+                  {
+                    "const": "back"
+                  }
+                ]
               }
             },
             "required": ["from", "event", "to"],
@@ -67,8 +81,15 @@
                 "const": "select"
               },
               "to": {
-                "type": "string",
-                "pattern": "^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}:[A-Za-z_][A-Za-z_0-9]*$"
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}:[A-Za-z_][A-Za-z_0-9]*$"
+                  },
+                  {
+                    "const": "back"
+                  }
+                ]
               },
               "custom_id": {
                 "type": "string",

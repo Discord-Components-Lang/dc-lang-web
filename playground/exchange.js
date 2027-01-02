@@ -176,7 +176,7 @@ export function planLinks(doc, refs, cards, merge, t) {
   const incoming = new Map();
   for (const edge of refs ?? doc.links) {
     const from = lookup(edge.from),
-      to = lookup(edge.to);
+      to = edge.to === BACK ? { key: BACK } : lookup(edge.to);
     if (!from || !to) continue;
     const e = { from: from.key, event: edge.event, to: to.key };
     if (e.event === "select")

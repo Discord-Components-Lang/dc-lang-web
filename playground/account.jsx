@@ -131,6 +131,7 @@ export function Account({ toggleLanguage, ...props }) {
                   changes: changes.map((item) => ({
                     ...item,
                     select_links: true,
+                    back_links: true,
                   })),
                 },
                 Date.now() + 10000,

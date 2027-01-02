@@ -558,6 +558,24 @@ test("project and graph v1, legacy downloads and private fields", () => {
   }));
   const plan = (links, items = cards) =>
     planLinks(doc, links, items, true, english);
+  assert.equal(doc.links[1].to, "back");
+  assert.equal(graph.links[1].to, "back");
+  for (const [data, onlyGraph] of [
+    [JSON.parse(json), false],
+    [graph, true],
+  ]) {
+    for (const invalid of [{ from: "back" }, { to: "previous" }, { to: null }])
+      assert.throws(() =>
+        unpack(
+          JSON.stringify({
+            ...data,
+            links: [{ ...data.links[1], ...invalid }],
+          }),
+          onlyGraph,
+          english,
+        ),
+      );
+  }
   const option = graph.links[2];
   const variants = [
     { ...option, value: "other" },

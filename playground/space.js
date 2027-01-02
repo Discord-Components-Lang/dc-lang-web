@@ -1,3 +1,4 @@
+import { BACK, backLabel } from "./back.js";
 import { organize } from "./organize";
 import { cardTitle } from "./names.js";
 import { files, current, changed } from "./files";
@@ -72,7 +73,7 @@ export function space(host, sim, t, open, catalog) {
       if (!start || !origin.value) return;
       const next = JSON.parse(origin.value);
       if (
-        !valid(cards.get(start.to)) ||
+        (start.to !== BACK && !valid(cards.get(start.to))) ||
         (next.event === "submit" && cards.get(start.to)?.kind === "modal")
       )
         return;
@@ -125,7 +126,8 @@ export function space(host, sim, t, open, catalog) {
     host.onkeydown = (e) => {
       if (e.key === "Escape") begin();
     };
-    choose.onchange = () => connect(cards.get(choose.value));
+    choose.onchange = () =>
+      connect(choose.value === BACK ? BACK : cards.get(choose.value));
     function valid(c) {
       return (
         c &&
@@ -142,6 +144,7 @@ export function space(host, sim, t, open, catalog) {
         if (start && valid(c))
           choose.add(new Option(c.title.textContent, c.key));
       }
+      if (start) choose.add(new Option(t(backLabel), BACK));
       origin.hidden = !start?.to;
       if (!origin.hidden) {
         origin.replaceChildren(
@@ -166,9 +169,9 @@ export function space(host, sim, t, open, catalog) {
       lines();
     }
     function connect(c) {
-      if (!start || !valid(c)) return;
+      if (!start || (c !== BACK && !valid(c))) return;
       doc.links = doc.links.filter((e) => !matches(e, start));
-      doc.links.push({ ...start, to: c.key });
+      doc.links.push({ ...start, to: c === BACK ? BACK : c.key });
       changed(undefined, "link");
       begin();
     }

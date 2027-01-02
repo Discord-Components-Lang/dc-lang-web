@@ -1,4 +1,4 @@
-import { BACK } from "./back.js";
+import { BACK, backLabel } from "./back.js";
 import { current, files, changed } from "./files";
 import { eventFor, matches, declarations, wrapper } from "./cards";
 import { createPreview } from "./preview";
@@ -7,11 +7,13 @@ export function simulation({ ask, t, notice, navigate, refresh }) {
     overlay = createPreview(dialog.firstElementChild);
   let history = [],
     generation = 0,
-    modal;
+    modal,
+    modalKey;
   const back = document.querySelector("#previous");
   function reset() {
     generation++;
     history = [];
+    modal = modalKey = undefined;
     back.hidden = true;
     dialog.close();
     overlay.error("");
@@ -55,14 +57,41 @@ export function simulation({ ask, t, notice, navigate, refresh }) {
     changed(undefined, "settings");
     refresh();
   }
-  function run(event) {
+  const missing =
+    "The calling screen no longer exists|Исходный экран больше не существует";
+  function closeForm() {
+    generation++;
+    const opener = modal?.opener;
+    modal = modalKey = undefined;
+    dialog.close();
+    opener?.focus({ preventScroll: true });
+  }
+  dialog.oncancel = (e) => {
+    e.preventDefault();
+    closeForm();
+  };
+  function previous() {
+    if (!history.length)
+      return notice("No previous screen|Нет предыдущего экрана");
+    jump(history.at(-1));
+  }
+  function run(event, opener) {
     const edge = current.document.links.find((e) => matches(e, event));
     if (!edge) return false;
-    if (edge.to === BACK) {
-      notice("Back link requires an update|Для возврата обновите страницу");
-      return true;
+    if (edge.to !== BACK)
+      jump(edge.to, dialog.open ? modal : { key: event.from, opener });
+    else if (event.event !== "submit") previous();
+    else if (!dialog.open || !modal)
+      notice(
+        "This form was opened directly|Форма открыта напрямую, вернуться некуда",
+      );
+    else {
+      // The caller stays mounted under the dialog, including its preview input.
+      const { key, opener } = modal;
+      closeForm();
+      if (!opener?.isConnected || !current.document.files[key.split(":")[0]])
+        notice(missing);
     }
-    jump(edge.to, dialog.open ? modal : event.from);
     return true;
   }
   async function jump(key, from) {
@@ -70,7 +99,11 @@ export function simulation({ ask, t, notice, navigate, refresh }) {
     const file = [...files.values()].find((f) => key.startsWith(f.id + ":"));
     const c = file && (await scan(file)).find((c) => c.key === key);
     if (gen !== generation) return;
-    if (!c) return notice("Broken link|Связь разорвана");
+    if (!from) {
+      history.pop();
+      back.hidden = !history.length;
+    }
+    if (!c) return notice(from ? "Broken link|Связь разорвана" : missing);
     const result = await draw(c);
     if (gen !== generation) return;
     if (!result.output)
@@ -81,18 +114,16 @@ export function simulation({ ask, t, notice, navigate, refresh }) {
       dialog.dataset.discordTheme =
         document.querySelector("#discord").dataset.discordTheme;
       overlay.render(payload, t);
-      dialog.oncancel = () => generation++;
       dialog.showModal();
       modalKey = key;
       return;
     }
-    dialog.close();
-    if (from) history.push(from);
+    if (dialog.open) closeForm();
+    if (from && from.key !== key) history.push(from.key);
     back.hidden = !history.length;
     navigate(c);
   }
-  let modalKey;
-  back.onclick = () => history.length && jump(history.pop());
+  back.onclick = previous;
   function bind(host, key, link) {
     const root = host.shadowRoot;
     root.addEventListener("dc-select", (e) => {
@@ -104,6 +135,7 @@ export function simulation({ ask, t, notice, navigate, refresh }) {
         ).length !== 1
       )
         return notice("Ambiguous custom_id|Неоднозначный custom_id");
+      const opener = e.target;
       const targets = new Map();
       for (const option of options) {
         if (select.options.filter((o) => o.value === option.value).length !== 1)
@@ -116,7 +148,11 @@ export function simulation({ ask, t, notice, navigate, refresh }) {
         };
         const edge = current.document.links.find((x) => matches(x, event));
         if (edge && !targets.has(edge.to))
-          targets.set(edge.to, { option, to: edge.to, go: () => run(event) });
+          targets.set(edge.to, {
+            option,
+            to: edge.to,
+            go: () => run(event, opener),
+          });
       }
       if (targets.size === 1) targets.values().next().value.go();
       else if (targets.size > 1)
@@ -125,9 +161,11 @@ export function simulation({ ask, t, notice, navigate, refresh }) {
             option,
             go,
             target:
-              (current.document.files[to.split(":")[0]]?.name ?? "?") +
-              ".dc · " +
-              to.split(":")[1],
+              to === BACK
+                ? t(backLabel)
+                : (current.document.files[to.split(":")[0]]?.name ?? "?") +
+                  ".dc · " +
+                  to.split(":")[1],
           })),
         );
     });
@@ -143,14 +181,13 @@ export function simulation({ ask, t, notice, navigate, refresh }) {
         ).length > 1
       )
         return notice("Ambiguous custom_id|Неоднозначный custom_id");
-      run(eventFor(key(), b.dataset.action));
+      run(eventFor(key(), b.dataset.action), b);
     });
   }
   bind(dialog.firstElementChild, () => modalKey);
   dialog.firstElementChild.shadowRoot.addEventListener("dc-cancel", (e) => {
     e.preventDefault();
-    generation++;
-    dialog.close();
+    closeForm();
   });
   return { bind, scan, draw, reset, params, back };
 }

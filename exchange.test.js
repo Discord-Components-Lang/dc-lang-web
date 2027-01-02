@@ -7,6 +7,7 @@ import { pathToFileURL } from "node:url";
 
 export async function testExchange(browser, url) {
   const { full } = largeProject();
+  full.links[0].to = "back";
   full.view = { x: -1, y: 4, z: 0.7 };
   full.settings[full.links[0].from] = {
     input: "{}",
@@ -103,7 +104,7 @@ export async function testExchange(browser, url) {
     await upload(bad);
     assert.match(await dlg.innerText(), /Пункт отсутствует/);
     bad.links[1].value = "one";
-    bad.links[0].to.declaration = "Missing";
+    bad.links[1].to.declaration = "Missing";
     await upload(bad);
     assert.match(await dlg.innerText(), /Не найдено/);
     await p.keyboard.press("Escape");

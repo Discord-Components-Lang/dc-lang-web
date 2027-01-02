@@ -163,3 +163,9 @@ Imports accept UTF-8 up to 16 MiB. The cloud limit is 4 MiB for the PostgreSQL j
 In Space, click **Connect**, open a menu, pick an option and choose a target. Alternatively, use **New link** to search by label, emoji, custom_id or value. Disabled menus and unlinked options do not navigate. For multiple selections, press **Confirm**, then choose one destination if several apply. Use the arrow keys, Enter and Escape in the option menu.
 
 The v1 project and graph formats store a `select` event with the menu’s `custom_id` and the option’s `value`. Labels and emoji can change without breaking links. Source and Discord JSON stay unchanged. Refresh all tabs before exchanging files. Older versions cannot import JSON containing these links.
+
+### Return to the caller
+
+In Space, choose **New link**, select the form’s Submit action and choose **← Back (to caller)**. Submitting closes the form and restores focus to the control that opened it. The screen keeps its preview data. Cancel and Escape close the form without submitting. A form opened directly has no caller.
+
+For a button or menu option, Back goes to the previous screen in the simulation. Switching projects clears the history. In project and graph JSON v1, use `"to": "back"` only as a destination. Refresh older tabs before editing or exchanging these links.
