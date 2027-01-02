@@ -1,3 +1,4 @@
+import { suffix } from "./outcomes.js";
 import { BACK, backLabel } from "./back.js";
 import { portKey, portLabel } from "./cards";
 const fold = (s) => s.normalize().toLowerCase();
@@ -108,7 +109,7 @@ export function finder(host, cards, doc, t, jump, edit) {
     for (const item of items) {
       const a = side(links ? item.from : item.key);
       const b = links && side(item.to);
-      const label = links && action(item);
+      const label = links && action(item) + suffix(item);
       if (links) {
         if (!matches(a, from.value) || !matches(b, to.value)) continue;
         if (

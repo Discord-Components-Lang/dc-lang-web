@@ -1,3 +1,4 @@
+import { numbered } from "./outcomes.js";
 import { diffLines } from "diff";
 
 // JSONB reorders object properties. Links form a multiset (including duplicates).
@@ -32,6 +33,8 @@ function entries(left = {}, right = {}) {
 export function compare(left, right) {
   const a = left || {},
     b = right || {};
+  const before = numbered(a.links),
+    after = numbered(b.links);
   return {
     files: entries(a.files, b.files).filter(
       ({ a, b }) =>
@@ -40,8 +43,8 @@ export function compare(left, right) {
         a?.target !== b?.target ||
         !!a?.imported !== !!b?.imported,
     ),
-    removed: subtract(a.links || [], b.links || []),
-    added: subtract(b.links || [], a.links || []),
+    removed: subtract(before, after),
+    added: subtract(after, before),
     settings: entries(a.settings, b.settings).filter(
       (x) => canonical(x.a) !== canonical(x.b),
     ),

@@ -1,3 +1,4 @@
+import { ambiguous } from "./outcomes.js";
 import { BACK, backLabel } from "./back.js";
 import { current, files, changed } from "./files";
 import { eventFor, matches, declarations, wrapper } from "./cards";
@@ -12,6 +13,7 @@ export function simulation({ ask, t, notice, navigate, refresh }) {
   const back = document.querySelector("#previous");
   function reset() {
     generation++;
+    menu.close();
     history = [];
     modal = modalKey = undefined;
     back.hidden = true;
@@ -75,9 +77,43 @@ export function simulation({ ask, t, notice, navigate, refresh }) {
       return notice("No previous screen|Нет предыдущего экрана");
     jump(history.at(-1));
   }
+  const menu = document.createElement("dialog");
+  menu.className = "outcomes";
+  document.body.append(menu);
+  function target(to) {
+    return to === BACK
+      ? t(backLabel)
+      : (current.document.files[to.split(":")[0]]?.name ?? "?") +
+          ".dc · " +
+          to.split(":")[1];
+  }
   function run(event, opener) {
-    const edge = current.document.links.find((e) => matches(e, event));
-    if (!edge) return false;
+    const edges = current.document.links.filter((e) => matches(e, event));
+    if (!edges.length) return false;
+    if (ambiguous(edges)) notice("Duplicate links|Дубли связей");
+    else if (edges.length === 1) follow(edges[0], event, opener);
+    else {
+      const heading = document.createElement("strong");
+      menu.ariaLabel = heading.textContent = t("Choose outcome|Выберите исход");
+      menu.replaceChildren(heading);
+      for (const edge of edges) {
+        const button = document.createElement("button");
+        button.textContent = edge.outcome.name + " → " + target(edge.to);
+        button.onclick = () => {
+          menu.close();
+          follow(edge, event, opener);
+        };
+        menu.append(button);
+      }
+      const cancel = document.createElement("button");
+      cancel.textContent = t("Cancel|Отмена");
+      cancel.onclick = () => menu.close();
+      menu.append(cancel);
+      menu.showModal();
+    }
+    return true;
+  }
+  function follow(edge, event, opener) {
     if (edge.to !== BACK)
       jump(edge.to, dialog.open ? modal : { key: event.from, opener });
     else if (event.event !== "submit") previous();
@@ -92,7 +128,6 @@ export function simulation({ ask, t, notice, navigate, refresh }) {
       if (!opener?.isConnected || !current.document.files[key.split(":")[0]])
         notice(missing);
     }
-    return true;
   }
   async function jump(key, from) {
     const gen = ++generation;
@@ -146,26 +181,25 @@ export function simulation({ ask, t, notice, navigate, refresh }) {
           custom_id: select.custom_id,
           value: option.value,
         };
-        const edge = current.document.links.find((x) => matches(x, event));
-        if (edge && !targets.has(edge.to))
-          targets.set(edge.to, {
+        const edges = current.document.links.filter((x) => matches(x, event));
+        const keyForOption = edges.length === 1 ? edges[0].to : option;
+        if (edges.length && !targets.has(keyForOption))
+          targets.set(keyForOption, {
             option,
-            to: edge.to,
+            label:
+              edges.length === 1
+                ? target(edges[0].to)
+                : t("Choose outcome|Выберите исход"),
             go: () => run(event, opener),
           });
       }
       if (targets.size === 1) targets.values().next().value.go();
       else if (targets.size > 1)
         choose(
-          [...targets.values()].map(({ option, to, go }) => ({
+          [...targets.values()].map(({ option, label, go }) => ({
             option,
             go,
-            target:
-              to === BACK
-                ? t(backLabel)
-                : (current.document.files[to.split(":")[0]]?.name ?? "?") +
-                  ".dc · " +
-                  to.split(":")[1],
+            target: label,
           })),
         );
     });

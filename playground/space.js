@@ -72,6 +72,7 @@ export function space(host, sim, t, open, catalog) {
     origin.onchange = () => {
       if (!start || !origin.value) return;
       const next = JSON.parse(origin.value);
+      if (doc.links.some((e) => matches(e, next))) return;
       if (
         (start.to !== BACK && !valid(cards.get(start.to))) ||
         (next.event === "submit" && cards.get(start.to)?.kind === "modal")
@@ -136,7 +137,10 @@ export function space(host, sim, t, open, catalog) {
       );
     }
     function begin(event) {
-      start = event;
+      start =
+        event && doc.links.some((e) => matches(e, event) && e.outcome)
+          ? undefined
+          : event;
       point = null;
       choose.replaceChildren(new Option(t("Target…|Цель…"), ""));
       for (const c of cards.values()) {

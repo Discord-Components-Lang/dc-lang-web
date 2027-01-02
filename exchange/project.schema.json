@@ -2,16 +2,9 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "type": "object",
   "properties": {
-    "format": {
-      "const": "dc-project"
-    },
-    "version": {
-      "const": 1
-    },
-    "name": {
-      "type": "string",
-      "minLength": 1
-    },
+    "format": { "const": "dc-project" },
+    "version": { "const": 1 },
+    "name": { "type": "string", "minLength": 1 },
     "links": {
       "type": "array",
       "items": {
@@ -23,23 +16,28 @@
                 "type": "string",
                 "pattern": "^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}:[A-Za-z_][A-Za-z_0-9]*$"
               },
-              "event": {
-                "const": "click"
-              },
-              "button": {
-                "type": "string",
-                "minLength": 1
-              },
+              "event": { "const": "click" },
+              "button": { "type": "string", "minLength": 1 },
               "to": {
                 "oneOf": [
                   {
                     "type": "string",
                     "pattern": "^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}:[A-Za-z_][A-Za-z_0-9]*$"
                   },
-                  {
-                    "const": "back"
-                  }
+                  { "const": "back" }
                 ]
+              },
+              "outcome": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$"
+                  },
+                  "name": { "type": "string", "pattern": "\\S" }
+                },
+                "required": ["id", "name"],
+                "additionalProperties": false
               }
             },
             "required": ["from", "event", "button", "to"],
@@ -52,19 +50,27 @@
                 "type": "string",
                 "pattern": "^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}:[A-Za-z_][A-Za-z_0-9]*$"
               },
-              "event": {
-                "const": "submit"
-              },
+              "event": { "const": "submit" },
               "to": {
                 "oneOf": [
                   {
                     "type": "string",
                     "pattern": "^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}:[A-Za-z_][A-Za-z_0-9]*$"
                   },
-                  {
-                    "const": "back"
-                  }
+                  { "const": "back" }
                 ]
+              },
+              "outcome": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$"
+                  },
+                  "name": { "type": "string", "pattern": "\\S" }
+                },
+                "required": ["id", "name"],
+                "additionalProperties": false
               }
             },
             "required": ["from", "event", "to"],
@@ -77,27 +83,29 @@
                 "type": "string",
                 "pattern": "^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}:[A-Za-z_][A-Za-z_0-9]*$"
               },
-              "event": {
-                "const": "select"
-              },
+              "event": { "const": "select" },
               "to": {
                 "oneOf": [
                   {
                     "type": "string",
                     "pattern": "^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}:[A-Za-z_][A-Za-z_0-9]*$"
                   },
-                  {
-                    "const": "back"
-                  }
+                  { "const": "back" }
                 ]
               },
-              "custom_id": {
-                "type": "string",
-                "minLength": 1
-              },
-              "value": {
-                "type": "string",
-                "minLength": 1
+              "custom_id": { "type": "string", "minLength": 1 },
+              "value": { "type": "string", "minLength": 1 },
+              "outcome": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$"
+                  },
+                  "name": { "type": "string", "pattern": "\\S" }
+                },
+                "required": ["id", "name"],
+                "additionalProperties": false
               }
             },
             "required": ["from", "event", "custom_id", "to", "value"],
@@ -119,22 +127,11 @@
       "additionalProperties": {
         "type": "object",
         "properties": {
-          "name": {
-            "type": "string",
-            "minLength": 1
-          },
-          "source": {
-            "type": "string"
-          },
-          "time": {
-            "type": "number"
-          },
-          "target": {
-            "type": "string"
-          },
-          "imported": {
-            "type": "boolean"
-          }
+          "name": { "type": "string", "minLength": 1 },
+          "source": { "type": "string" },
+          "time": { "type": "number" },
+          "target": { "type": "string" },
+          "imported": { "type": "boolean" }
         },
         "required": ["name", "source"],
         "additionalProperties": false
@@ -148,14 +145,7 @@
       },
       "additionalProperties": {
         "type": "object",
-        "properties": {
-          "x": {
-            "type": "number"
-          },
-          "y": {
-            "type": "number"
-          }
-        },
+        "properties": { "x": { "type": "number" }, "y": { "type": "number" } },
         "required": ["x", "y"],
         "additionalProperties": false
       }
@@ -169,22 +159,11 @@
       "additionalProperties": {
         "type": "object",
         "properties": {
-          "caption": {
-            "type": "string"
-          },
-          "zone": {
-            "type": "string",
-            "minLength": 1
-          },
-          "collapsed": {
-            "type": "boolean"
-          },
-          "pinned": {
-            "type": "boolean"
-          },
-          "input": {
-            "type": "string"
-          },
+          "caption": { "type": "string" },
+          "zone": { "type": "string", "minLength": 1 },
+          "collapsed": { "type": "boolean" },
+          "pinned": { "type": "boolean" },
+          "input": { "type": "string" },
           "context": {
             "enum": ["message", "action_row", "container", "modal", "label"]
           }
@@ -196,16 +175,9 @@
     "view": {
       "type": "object",
       "properties": {
-        "x": {
-          "type": "number"
-        },
-        "y": {
-          "type": "number"
-        },
-        "z": {
-          "type": "number",
-          "exclusiveMinimum": 0
-        }
+        "x": { "type": "number" },
+        "y": { "type": "number" },
+        "z": { "type": "number", "exclusiveMinimum": 0 }
       },
       "required": ["x", "y", "z"],
       "additionalProperties": false

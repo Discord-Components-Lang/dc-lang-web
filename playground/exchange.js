@@ -1,3 +1,4 @@
+import { actionKey, ambiguous } from "./outcomes.js";
 import { BACK } from "./back.js";
 import { fileKey, validPath } from "./names.js";
 import project from "../exchange/project.schema.json" with { type: "json" };
@@ -14,18 +15,20 @@ export function pack({ id, document: d }, onlyGraph = false) {
     const [id, declaration] = key.split(":");
     return { id, path: (d.files[id]?.name ?? id) + ".dc", declaration };
   };
-  const links = d.links.map(({ from, event, button, custom_id, value, to }) =>
-    event === "select"
-      ? {
-          from: onlyGraph ? ref(from) : from,
-          event,
-          custom_id,
-          value,
-          to: onlyGraph ? ref(to) : to,
-        }
-      : onlyGraph
-        ? { from: ref(from), event, custom_id: button, to: ref(to) }
-        : { from, event, button, to },
+  const links = d.links.map(
+    ({ from, event, button, custom_id, value, to, outcome }) =>
+      event === "select"
+        ? {
+            from: onlyGraph ? ref(from) : from,
+            event,
+            outcome,
+            custom_id,
+            value,
+            to: onlyGraph ? ref(to) : to,
+          }
+        : onlyGraph
+          ? { from: ref(from), event, outcome, custom_id: button, to: ref(to) }
+          : { from, event, outcome, button, to },
   );
   if (onlyGraph) return { format: "dc-graph", version: 1, name: d.name, links };
   return {
@@ -132,8 +135,7 @@ export function unpack(text, onlyGraph, t) {
   }
   return data;
 }
-const slot = (e) =>
-  JSON.stringify([e.from, e.event, e.button, e.custom_id, e.value]);
+const slot = (e) => JSON.stringify([actionKey(e), e.outcome?.id]);
 export function planLinks(doc, refs, cards, merge, t) {
   const ids = new Map(),
     paths = new Map(),
@@ -179,6 +181,7 @@ export function planLinks(doc, refs, cards, merge, t) {
       to = edge.to === BACK ? { key: BACK } : lookup(edge.to);
     if (!from || !to) continue;
     const e = { from: from.key, event: edge.event, to: to.key };
+    if (edge.outcome) e.outcome = edge.outcome;
     if (e.event === "select")
       Object.assign(e, { custom_id: edge.custom_id, value: edge.value });
     if (e.event === "click") e.button = refs ? edge.custom_id : edge.button;
@@ -195,9 +198,30 @@ export function planLinks(doc, refs, cards, merge, t) {
   for (const [k, e] of incoming) {
     const old = existing.get(k);
     if (!old) links.push(e);
+    else if (old.outcome?.name !== e.outcome?.name)
+      issues.push(t("Different outcome|Другой исход") + " · " + k);
     else if (old.to !== e.to)
       issues.push(t("Different target|Другая цель") + " · " + k);
   }
+  const groups = new Map(),
+    seen = new Set();
+  for (const e of links) {
+    const key = actionKey(e);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(e);
+    if (e.outcome) {
+      if (seen.has(e.outcome.id))
+        issues.push(t("Duplicate outcome ID|Дубль ID исхода"));
+      seen.add(e.outcome.id);
+    }
+  }
+  for (const [key, group] of groups)
+    if (ambiguous(group))
+      issues.push(
+        t("Duplicate action or outcome|Дубль действия или исхода") +
+          " · " +
+          key,
+      );
   const delta = compare({ links: refs ? doc.links : [] }, { links });
   return { links, issues, warnings, ...delta };
 }

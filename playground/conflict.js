@@ -1,3 +1,4 @@
+import { suffix } from "./outcomes.js";
 import { BACK, backLabel } from "./back.js";
 import { pack } from "./exchange";
 import { tooLarge } from "./size";
@@ -208,6 +209,7 @@ export function review(p, t, download) {
             (e.event === "select"
               ? e.custom_id + " · " + e.value
               : (e.button ?? e.event)) +
+            suffix(e) +
             " → " +
             (e.to === BACK ? t(backLabel) : endpoint(doc, e.to)),
         ).dataset.sign = sign;

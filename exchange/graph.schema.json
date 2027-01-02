@@ -2,16 +2,9 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "type": "object",
   "properties": {
-    "format": {
-      "const": "dc-graph"
-    },
-    "version": {
-      "const": 1
-    },
-    "name": {
-      "type": "string",
-      "minLength": 1
-    },
+    "format": { "const": "dc-graph" },
+    "version": { "const": 1 },
+    "name": { "type": "string", "minLength": 1 },
     "links": {
       "type": "array",
       "items": {
@@ -26,10 +19,7 @@
                     "type": "string",
                     "pattern": "^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$"
                   },
-                  "path": {
-                    "type": "string",
-                    "minLength": 1
-                  },
+                  "path": { "type": "string", "minLength": 1 },
                   "declaration": {
                     "type": "string",
                     "pattern": "^[A-Za-z_][A-Za-z_0-9]*$"
@@ -38,13 +28,8 @@
                 "required": ["id", "path", "declaration"],
                 "additionalProperties": false
               },
-              "event": {
-                "const": "click"
-              },
-              "custom_id": {
-                "type": "string",
-                "minLength": 1
-              },
+              "event": { "const": "click" },
+              "custom_id": { "type": "string", "minLength": 1 },
               "to": {
                 "oneOf": [
                   {
@@ -54,10 +39,7 @@
                         "type": "string",
                         "pattern": "^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$"
                       },
-                      "path": {
-                        "type": "string",
-                        "minLength": 1
-                      },
+                      "path": { "type": "string", "minLength": 1 },
                       "declaration": {
                         "type": "string",
                         "pattern": "^[A-Za-z_][A-Za-z_0-9]*$"
@@ -66,10 +48,20 @@
                     "required": ["id", "path", "declaration"],
                     "additionalProperties": false
                   },
-                  {
-                    "const": "back"
-                  }
+                  { "const": "back" }
                 ]
+              },
+              "outcome": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$"
+                  },
+                  "name": { "type": "string", "pattern": "\\S" }
+                },
+                "required": ["id", "name"],
+                "additionalProperties": false
               }
             },
             "required": ["from", "event", "custom_id", "to"],
@@ -85,10 +77,7 @@
                     "type": "string",
                     "pattern": "^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$"
                   },
-                  "path": {
-                    "type": "string",
-                    "minLength": 1
-                  },
+                  "path": { "type": "string", "minLength": 1 },
                   "declaration": {
                     "type": "string",
                     "pattern": "^[A-Za-z_][A-Za-z_0-9]*$"
@@ -97,9 +86,7 @@
                 "required": ["id", "path", "declaration"],
                 "additionalProperties": false
               },
-              "event": {
-                "const": "submit"
-              },
+              "event": { "const": "submit" },
               "to": {
                 "oneOf": [
                   {
@@ -109,10 +96,7 @@
                         "type": "string",
                         "pattern": "^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$"
                       },
-                      "path": {
-                        "type": "string",
-                        "minLength": 1
-                      },
+                      "path": { "type": "string", "minLength": 1 },
                       "declaration": {
                         "type": "string",
                         "pattern": "^[A-Za-z_][A-Za-z_0-9]*$"
@@ -121,10 +105,20 @@
                     "required": ["id", "path", "declaration"],
                     "additionalProperties": false
                   },
-                  {
-                    "const": "back"
-                  }
+                  { "const": "back" }
                 ]
+              },
+              "outcome": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$"
+                  },
+                  "name": { "type": "string", "pattern": "\\S" }
+                },
+                "required": ["id", "name"],
+                "additionalProperties": false
               }
             },
             "required": ["from", "event", "to"],
@@ -140,10 +134,7 @@
                     "type": "string",
                     "pattern": "^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$"
                   },
-                  "path": {
-                    "type": "string",
-                    "minLength": 1
-                  },
+                  "path": { "type": "string", "minLength": 1 },
                   "declaration": {
                     "type": "string",
                     "pattern": "^[A-Za-z_][A-Za-z_0-9]*$"
@@ -152,13 +143,8 @@
                 "required": ["id", "path", "declaration"],
                 "additionalProperties": false
               },
-              "event": {
-                "const": "select"
-              },
-              "custom_id": {
-                "type": "string",
-                "minLength": 1
-              },
+              "event": { "const": "select" },
+              "custom_id": { "type": "string", "minLength": 1 },
               "to": {
                 "oneOf": [
                   {
@@ -168,10 +154,7 @@
                         "type": "string",
                         "pattern": "^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$"
                       },
-                      "path": {
-                        "type": "string",
-                        "minLength": 1
-                      },
+                      "path": { "type": "string", "minLength": 1 },
                       "declaration": {
                         "type": "string",
                         "pattern": "^[A-Za-z_][A-Za-z_0-9]*$"
@@ -180,14 +163,21 @@
                     "required": ["id", "path", "declaration"],
                     "additionalProperties": false
                   },
-                  {
-                    "const": "back"
-                  }
+                  { "const": "back" }
                 ]
               },
-              "value": {
-                "type": "string",
-                "minLength": 1
+              "value": { "type": "string", "minLength": 1 },
+              "outcome": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$"
+                  },
+                  "name": { "type": "string", "pattern": "\\S" }
+                },
+                "required": ["id", "name"],
+                "additionalProperties": false
               }
             },
             "required": ["from", "event", "custom_id", "to", "value"],

@@ -1,3 +1,4 @@
+import { suffix } from "./outcomes.js";
 import { BACK, backLabel } from "./back.js";
 import { renderedControls } from "./cards";
 import { commitImport, owner } from "./files";
@@ -246,6 +247,7 @@ export function transfer(p, t, download, sim, exportOnly = false) {
           (e.event === "select"
             ? e.custom_id + " · " + e.value
             : (e.button ?? "submit")) +
+          suffix(e) +
           " → " +
           (e.to === BACK ? t(backLabel) : name(e.to));
         add(
