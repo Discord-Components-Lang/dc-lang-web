@@ -353,7 +353,8 @@ export function saveFile(
   const f = { name, source, target: target ?? "", imported, time: Date.now() };
   files.set(name, { ...f, id });
   current.document.files[id] = f;
-  if (caption) current.document.settings[id + ":" + target] = { caption };
+  if (caption)
+    (current.document.settings[id + ":" + target] ??= {}).caption = caption;
   return changed(current, "file");
 }
 const timers = new Map(),

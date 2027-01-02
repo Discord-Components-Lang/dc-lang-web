@@ -344,7 +344,7 @@ body #home {
   overflow-wrap: anywhere;
 }
 
-.finder {
+:is(.finder, .organize) {
   width: min(810px, 96vw);
   max-width: 96vw;
   height: min(680px, 88dvh);
@@ -354,33 +354,33 @@ body #home {
   background: var(--base);
   color: inherit;
 }
-.finder[open] {
+:is(.finder, .organize)[open] {
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
-.finder::backdrop {
+:is(.finder, .organize)::backdrop {
   background: #0009;
 }
-.finder > div,
-.finder footer {
+:is(.finder, .organize) > div,
+:is(.finder, .organize) footer {
   display: flex;
   align-items: center;
   gap: 8px;
 }
-.finder output {
+:is(.finder, .organize) output {
   margin-right: auto;
   color: var(--muted);
 }
-#space .finder :is(input, select) {
+#space :is(.finder, .organize) :is(input, select) {
   max-width: none;
   width: 100%;
 }
-.finder section {
+:is(.finder, .organize) section {
   overflow: auto;
   overscroll-behavior: contain;
 }
-.finder article {
+:is(.finder, .organize) article {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-items: center;
@@ -437,4 +437,81 @@ body #home {
   .finder span {
     text-align: center;
   }
+}
+
+.organize > div {
+  justify-content: space-between;
+}
+.organize section {
+  flex: 1;
+}
+.organize section :is(label, button),
+.organize section div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.organize section > :is(label, button) {
+  padding: 10px;
+  width: 100%;
+  border-bottom: 1px solid var(--line);
+  cursor: pointer;
+}
+.organize section label:has(:checked),
+.organize section label:hover {
+  background: var(--card);
+}
+#space .organize input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+.organize footer {
+  flex-wrap: wrap;
+}
+.layout-preview {
+  margin: auto auto 12px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  color: inherit;
+  border-radius: 12px;
+  padding: 10px;
+}
+.layout-preview[open] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.layout-preview::backdrop {
+  background: transparent;
+}
+.zone-head {
+  position: absolute;
+  display: flex;
+  background: var(--card);
+  border: 2px solid #7289da;
+  border-radius: 12px;
+  max-width: 500px;
+  z-index: 1;
+}
+.zone-head button {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.tile.zoned {
+  border-color: #7289da;
+}
+.tile.pinned .handle::after {
+  content: "📌";
+  font-size: 14px;
+}
+.tile.zoned small::before {
+  content: attr(data-zone);
+  font-weight: 600;
 }

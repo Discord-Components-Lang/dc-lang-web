@@ -461,6 +461,11 @@ try {
   );
   assert.equal(imported.document.links.length, 2);
   assert.equal(Object.values(imported.document.settings)[0].caption, "Welcome");
+  assert.equal(
+    Object.values(imported.document.settings)[0].zone,
+    "Introduction",
+  );
+  assert.equal(Object.values(imported.document.settings)[0].pinned, true);
   assert.equal(imported.version, 1);
   await exchange.getByText("Отменить импорт").press("Enter");
   await exchange.getByText("Сохранено локально").waitFor();
@@ -484,8 +489,24 @@ try {
     .filter({ hasText: /Open 1/ })
     .waitFor({ timeout: 30000 });
   await p.keyboard.press("Escape");
+  await p.getByText("Раскладка и зоны", { exact: true }).click();
+  const panel = p.locator(".organize");
+  await panel.getByRole("checkbox").first().check();
+  p.once("dialog", (d) => d.accept("Cloud"));
+  await panel.getByText("Задать зону").click();
+  await panel.getByText("Свернуть", { exact: true }).click();
+  await panel.getByText("Раскладка всех").click();
+  await p.locator(".layout-preview").getByText("Применить").click();
+  await p.locator("#sync").getByText("Сохранено", { exact: true }).waitFor();
+  const canvas = projects.get(version.id).document;
+  assert(
+    Object.values(canvas.settings).some(
+      (s) => s.zone === "Cloud" && s.collapsed,
+    ),
+  );
+  assert.notDeepEqual(canvas.layout, full.layout);
   await p.click("#play");
-  console.log("Cloud canvas search OK");
+  console.log("Cloud canvas search, zones and layout OK");
   assert.equal(projects.get(version.id).document.links.length, 210);
   assert([...projects.values()].some((x) => x.document?.links.length === 86));
   await p.evaluate(

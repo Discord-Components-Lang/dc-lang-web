@@ -1,3 +1,4 @@
+import { organize } from "./organize";
 import { cardTitle } from "./names.js";
 import { files, current, changed } from "./files";
 import { finder } from "./finder";
@@ -78,11 +79,32 @@ export function space(host, sim, t, open, catalog) {
       show();
     });
     link.setAttribute("aria-pressed", linking);
-    button("Fit all|Показать всё", fit);
+    button("Fit all|Показать всё", () => fit());
     button("−", () => zoom(0.8));
     button("+", () => zoom(1.25));
     button("←", () => sim.back.click());
     const edges = button("Links|Связи", () => search.open(true));
+    const manager = organize({
+      host,
+      bar,
+      world,
+      doc,
+      cards,
+      t,
+      add,
+      place,
+      paint,
+      fit,
+      track,
+      valid,
+      connect,
+      begin: (c, id) => begin(c ? eventFor(c.key, id) : undefined),
+      save: saveLayout,
+    });
+    function saveLayout() {
+      manager.undo.hidden = true;
+      changed(undefined, "layout");
+    }
     const remove = button("Unlink|Удалить связь", () => {
       if (start) {
         doc.links = doc.links.filter((e) => !matches(e, start));
@@ -139,13 +161,16 @@ export function space(host, sim, t, open, catalog) {
       changed(undefined, "link");
       begin();
     }
+    let scale = v.z;
     function lines() {
       svg.replaceChildren();
       const base = viewport.getBoundingClientRect();
       function line(edge, target) {
         const a = cards.get(edge.from);
         if (!a || !target) return;
-        const b = (a.ports.get(edge.button) || a.title).getBoundingClientRect();
+        const b = (
+          a.node.hidden ? a.group.node : a.ports.get(edge.button) || a.title
+        ).getBoundingClientRect();
         const x = b.right - base.left,
           y = b.top + b.height / 2 - base.top;
         // Return edges enter on the right so they stay outside the target.
@@ -163,8 +188,13 @@ export function space(host, sim, t, open, catalog) {
         svg.append(path);
       }
       for (const edge of doc.links) {
-        const b = cards.get(edge.to)?.node.getBoundingClientRect();
-        if (b) line(edge, { x: b.left, right: b.right, y: b.top + 22 * v.z });
+        const dest = cards.get(edge.to);
+        if (dest?.node.hidden && dest.group === cards.get(edge.from)?.group)
+          continue;
+        const b = (
+          dest?.node.hidden ? dest.group.node : dest?.node
+        )?.getBoundingClientRect();
+        if (b) line(edge, { x: b.left, right: b.right, y: b.top + 22 * scale });
       }
       if (start) line(start, point);
     }
@@ -174,9 +204,11 @@ export function space(host, sim, t, open, catalog) {
       resize.disconnect();
       search.dispose();
     };
-    function paint() {
-      world.style.transform = `translate(${v.x}px,${v.y}px) scale(${v.z})`;
-      viewport.style.backgroundPosition = v.x + "px " + v.y + "px";
+    function paint(view = v) {
+      scale = view.z;
+      manager.position();
+      world.style.transform = `translate(${view.x}px,${view.y}px) scale(${view.z})`;
+      viewport.style.backgroundPosition = view.x + "px " + view.y + "px";
       lines();
     }
     function zoom(
@@ -191,26 +223,31 @@ export function space(host, sim, t, open, catalog) {
       paint();
       changed(undefined, "layout");
     }
-    function fit() {
+    function fit(view = v, reserved = 0) {
       if (!cards.size) return;
       const coords = [...cards.values()].map((c) => c.pos);
       const xs = coords.map((p) => p.x),
         ys = coords.map((p) => p.y);
       const left = Math.min(...xs),
-        top = Math.min(...ys);
-      v.z = Math.min(
-        1,
-        (viewport.clientWidth - 40) / (Math.max(...xs) - left + 510),
-        (viewport.clientHeight - 40) / (Math.max(...ys) - top + 460),
+        top = Math.min(...ys) - 60;
+      view.z = Math.max(
+        0.001,
+        Math.min(
+          1,
+          (viewport.clientWidth - 40) / (Math.max(...xs) - left + 510),
+          (viewport.clientHeight - 40 - reserved) /
+            (Math.max(...ys) - top + 480),
+        ),
       );
-      v.x = 20 - left * v.z;
-      v.y = 20 - top * v.z;
-      paint();
-      changed(undefined, "layout");
+      view.x = 20 - left * view.z;
+      view.y = 20 - top * view.z;
+      paint(view);
+      if (view === v) changed(undefined, "layout");
     }
     focus = (key) => {
       const c = cards.get(key);
       if (!c) return;
+      if (c.node.hidden) manager.collapse(c.group);
       v.z = Math.min(1, (viewport.clientWidth - 24) / 500);
       v.x = viewport.clientWidth / 2 - (c.pos.x + 250) * v.z;
       v.y = 32 - c.pos.y * v.z;
@@ -248,7 +285,7 @@ export function space(host, sim, t, open, catalog) {
       p.y += (e.key === "ArrowDown") * 30 - (e.key === "ArrowUp") * 30;
       for (const c of cards.values()) place(c);
       paint();
-      changed(undefined, "layout");
+      saveLayout();
     };
     function track(e, c, event) {
       if (e.button) return;
@@ -265,6 +302,13 @@ export function space(host, sim, t, open, catalog) {
       if (event) {
         point = { x: e.clientX, y: e.clientY };
         lines();
+        return;
+      }
+      if (c?.members) {
+        manager.shift(c, (e.clientX - x) / v.z, (e.clientY - y) / v.z);
+        drag.x = e.clientX;
+        drag.y = e.clientY;
+        paint();
         return;
       }
       const p = c?.pos || v;
@@ -289,7 +333,8 @@ export function space(host, sim, t, open, catalog) {
           connect(cards.get(target.dataset.key));
         point = null;
         lines();
-      } else changed(undefined, "layout");
+      } else if (drag.c) saveLayout();
+      else changed(undefined, "layout");
       drag = null;
     };
     function place(c) {
@@ -343,6 +388,7 @@ export function space(host, sim, t, open, catalog) {
         render(c).finally(() => {
           workers--;
           pump();
+          if (!workers && !pending.length) manager.action.disabled = false;
         });
       }
     }
@@ -527,6 +573,8 @@ export function space(host, sim, t, open, catalog) {
         "p",
         t("Create a file in Editor|Создайте файл в редакторе"),
       );
+    manager.update();
+    manager.layout.disabled = !cards.size;
     search.refresh();
     if (modified) changed(undefined, "layout");
     paint();

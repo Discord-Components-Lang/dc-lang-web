@@ -30,11 +30,17 @@ export function pack({ id, document: d }, onlyGraph = false) {
       time,
       imported,
     })),
-    settings: map(d.settings, ({ input, context, caption }) => ({
-      input,
-      context,
-      caption,
-    })),
+    settings: map(
+      d.settings,
+      ({ input, context, caption, zone, pinned, collapsed }) => ({
+        input,
+        context,
+        caption,
+        zone,
+        pinned,
+        collapsed,
+      }),
+    ),
     layout: map(d.layout, position),
     view: d.view ? { ...position(d.view), z: d.view.z } : undefined,
     links,

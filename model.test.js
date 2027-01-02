@@ -653,3 +653,57 @@ test("Discord titles, path collisions and existing graph keys", () => {
   Object.values(updated.files)[1].name = "ОДИН/03";
   assert.throws(backup, /duplicate/);
 });
+
+import { arrange } from "./playground/layout.js";
+test("layout respects obstacles, sizes, sources, cycles and disconnected cards", () => {
+  const { full } = largeProject();
+  const rects = Object.entries(full.layout).map(([key, pos], i) => ({
+    key,
+    ...pos,
+    w: 500 + i,
+    h: 472 + i,
+    fixed: i === 2 || i === 37,
+  }));
+  const run = (input) => arrange(input, full.links);
+  const first = run(rects);
+  assert.equal(first.size, 131);
+  const output = rects.map((r) => ({ ...r, ...first.get(r.key) }));
+  assert.deepEqual(run(output), first);
+  for (const a of output) {
+    if (a.fixed) assert.deepEqual({ x: a.x, y: a.y }, full.layout[a.key]);
+    for (const b of output)
+      if (a !== b)
+        assert(
+          a.x + a.w <= b.x ||
+            b.x + b.w <= a.x ||
+            a.y + a.h <= b.y ||
+            b.y + b.h <= a.y,
+        );
+  }
+  const small = arrange(
+    "abcdefg".split("").map((key) => ({ key, w: 50, h: 60 })),
+    ["ab", "cb", "bd", "db", "ef", "fe"].map(([from, to]) => ({ from, to })),
+  );
+  assert.equal(small.size, 7);
+  assert.equal(small.get("a").x, small.get("c").x);
+  assert(
+    small.get("a").x < small.get("b").x && small.get("b").x < small.get("d").x,
+  );
+  assert(small.get("e").x < small.get("f").x);
+  const updated = structuredClone(full);
+  updated.settings[full.links[0].from] = {
+    zone: "Survey",
+    collapsed: true,
+    pinned: true,
+  };
+  const reopen = () =>
+    unpack(
+      JSON.stringify(pack({ id: crypto.randomUUID(), document: updated })),
+      false,
+      english,
+    );
+  assert.deepEqual(reopen(), updated);
+  assert.equal(compare(full, reopen()).settings.length, 1);
+  updated.settings[full.links[0].from].pinned = "yes";
+  assert.throws(reopen);
+});

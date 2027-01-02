@@ -95,6 +95,12 @@ On the canvas, `03.json` containing `## Catalog` displays as “03 · Catalog”
 
 In Space, press Ctrl/Cmd+F to find cards by title, path or declaration. Filter by type or render errors. Use ↑/↓ to select, Enter to jump and Escape to close. **Links** searches both endpoints, action labels, emoji and custom IDs. Choose either card to focus it, **Copy ID** for the full ID or **Edit** to change the connection.
 
+**Layout & zones** opens a searchable list. Check cards to arrange a selection or leave the list unchecked to preview the entire graph. Pinned cards stay in place during automatic layout. Apply the preview or press Escape to discard it. **Undo layout** restores the last arrangement and viewport while the canvas remains open and before another move or group edit.
+
+**Set zone** groups checked cards by name. An empty name removes them from their zone. Click the zone name in the list to select the group. On the canvas, drag its handle or use the arrow keys to move it, including pinned members. Click its heading to collapse or expand. Full project JSON includes zones, collapse state and pins.
+
+At any zoom, **New link** lists available actions once previews finish loading. Choose the action and target with the mouse, or filter each list and press Enter. Choosing a linked action changes its target.
+
 Choose **Import JSON** on the start screen or in the file menu. Paste a Components V2 message or modal, or open a UTF-8 JSON file (up to 1 MiB). Inspect the generated source and download it or create a separate editable file. Invalid input leaves the current document intact. Conversion runs locally in the WASM worker. New imports open in the block editor. Custom component emoji load from the Discord CDN. External images in text and media remain blocked. Preview parameters remain a separate input.
 
 For editor exports with empty action sets, action_set_id becomes custom_id. Implement handlers in the bot. Nonempty actions cannot be imported.
